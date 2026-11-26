@@ -13,22 +13,26 @@ namespace mr2_devices_gim6010 {
 namespace {
 constexpr double tau = 6.28318530717958647692;
 constexpr uint8_t position_query = 0xA3, velocity_query = 0xA2;
-constexpr uint8_t status_query = 0xAE, position_command = 0xC2, disable = 0xCF;
+constexpr uint8_t status_query = 0xAE, position_command = 0xDA, disable = 0xCF;
+constexpr uint8_t profile_acceleration = 0xD0, profile_deceleration = 0xD1;
 
-int32_t signed_le(const uint8_t *p) {
-  return static_cast<int32_t>(uint32_t(p[0]) | uint32_t(p[1]) << 8 |
-                              uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24);
+uint32_t unsigned_le(const uint8_t *p) {
+  return uint32_t(p[0]) | uint32_t(p[1]) << 8 |
+         uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
 }
+int32_t signed_le(const uint8_t *p) { return static_cast<int32_t>(unsigned_le(p)); }
 struct Reception {
   std::mutex mutex;
   std::condition_variable ready;
   std::array<uint64_t, 256> serial{};
   int32_t counts{0}, speed{0};
+  uint32_t acceleration{0}, deceleration{0};
   uint8_t mode{0}, fault{0};
 };
 }
 
-// GDZ CAN protocol: A3/C2 multi-turn position, A2 speed, AE/CF mode/fault.
+// GDZ CAN protocol: A3/DA multi-turn position, A2 speed, AE/CF mode/fault.
+// D0/D1 are volatile firmware trajectory settings, reapplied on activation.
 // Unit conversion is supplied per motor; built-in reduction is never assumed.
 class GIM6010Device final : public CanDevice {
 public:
@@ -64,6 +68,15 @@ public:
         !std::isfinite(tau / counts_per_turn_ * double(INT32_MAX)) ||
         !std::isfinite(tau / (6000.0 * speed_reduction_) * double(INT32_MAX)))
       throw std::runtime_error("GIM conversion factors must be positive and representable");
+    auto profile_value = [&](const std::string &key) {
+      // D0/D1 use unsigned 0.01 rpm/s: 180 deg/s^2 = 30 rpm/s = 3000.
+      const double raw = (info.parameters.count(key) ? number(key) : 180.0) * (100.0 / 6.0);
+      if (!std::isfinite(raw) || raw < 0.5 || raw > UINT32_MAX)
+        throw std::runtime_error("GIM invalid profile acceleration/deceleration " + key);
+      return static_cast<uint32_t>(std::llround(raw));
+    };
+    acceleration_ = profile_value("profile_acceleration_deg_s2");
+    deceleration_ = profile_value("profile_deceleration_deg_s2");
     auto wait = info.parameters.find("activation_timeout_ms");
     if (wait != info.parameters.end()) {
       size_t n = 0;
@@ -79,12 +92,15 @@ public:
         const auto opcode = frame.data[0];
         const bool position = opcode == position_query || opcode == position_command;
         const bool status = opcode == status_query || opcode == disable;
+        const bool profile = opcode == profile_acceleration || opcode == profile_deceleration;
         if (!((position && frame.can_dlc == 7) ||
               (opcode == velocity_query && frame.can_dlc == 5) ||
-              (status && frame.can_dlc == 8))) return;
+              (status && frame.can_dlc == 8) || (profile && frame.can_dlc == 5))) return;
         std::lock_guard<std::mutex> lock(state->mutex);
         if (position) state->counts = signed_le(frame.data + 3);
         if (opcode == velocity_query) state->speed = signed_le(frame.data + 1);
+        if (opcode == profile_acceleration) state->acceleration = unsigned_le(frame.data + 1);
+        if (opcode == profile_deceleration) state->deceleration = unsigned_le(frame.data + 1);
         if (status) { state->mode = frame.data[6]; state->fault = frame.data[7]; }
         ++state->serial[opcode];
         state->ready.notify_all();
@@ -94,13 +110,18 @@ public:
   bool on_activate() override {
     active_ = false;
     desired_ = std::numeric_limits<double>::quiet_NaN();
-    if (!request(disable) || !status_is(0) || !request(position_query) || !request(velocity_query))
+    if (!request(disable) || !status_is(0) ||
+        !set_profile(profile_acceleration, acceleration_) ||
+        !set_profile(profile_deceleration, deceleration_) ||
+        !request(position_query) || !request(velocity_query))
       return fail_activation();
     copy_state();
     hold_ = position_;
     can_frame initial{};
     if (!make_target(hold_, initial) || !exchange(initial, position_command) ||
-        !request(status_query) || !status_is(4)) return fail_activation();
+        !request(status_query) || !(status_is(4) || status_is(6))) return fail_activation();
+    // The CAN manual lists position mode 4; the bench firmware reports 6 for
+    // trapezoidal control. A DA acknowledgement is required in either case.
     copy_state();
     active_ = true;
     next_poll_ = std::chrono::steady_clock::now();
@@ -148,9 +169,21 @@ private:
     const double raw = (angle + zero_) * counts_per_turn_ / tau;
     if (!std::isfinite(raw) || raw < INT32_MIN || raw > INT32_MAX) return false;
     const auto value = static_cast<uint32_t>(static_cast<int32_t>(std::llround(raw)));
-    frame = query(position_command); frame.can_dlc = 5;
-    for (unsigned i = 0; i < 4; ++i) frame.data[i + 1] = (value >> (8 * i)) & 255;
+    frame = query(position_command); frame.can_dlc = 6;
+    frame.data[1] = 0;  // DA absolute multi-turn position, never relative.
+    for (unsigned i = 0; i < 4; ++i) frame.data[i + 2] = (value >> (8 * i)) & 255;
     return true;
+  }
+  bool set_profile(uint8_t opcode, uint32_t value) {
+    auto frame = query(opcode);
+    frame.can_dlc = 5;
+    for (unsigned i = 0; i < 4; ++i) frame.data[i + 1] = (value >> (8 * i)) & 255;
+    auto matches = [&] {
+      std::lock_guard<std::mutex> lock(reception_->mutex);
+      return (opcode == profile_acceleration ? reception_->acceleration : reception_->deceleration) == value;
+    };
+    // Confirm both the write response and an independent parameter readback.
+    return exchange(frame, opcode) && matches() && request(opcode) && matches();
   }
   bool request(uint8_t opcode) { return exchange(query(opcode), opcode); }
   bool exchange(const can_frame &frame, uint8_t response) {
@@ -179,6 +212,7 @@ private:
   rclcpp::Clock log_clock_{RCL_STEADY_TIME};
   std::chrono::steady_clock::time_point next_poll_;
   uint16_t address_{0};
+  uint32_t acceleration_{3000}, deceleration_{3000};
   int timeout_ms_{1500};
   double counts_per_turn_{0}, speed_reduction_{0}, zero_{0};
   double position_{0}, velocity_{0}, effort_{0}, hold_{0};

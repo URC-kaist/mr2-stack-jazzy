@@ -1,15 +1,18 @@
-# CAN: 1 Mbps, set externally. No motor settings are written from this file.
+# CAN: 1 Mbps, set externally. Persistent motor settings are configured separately.
 # Null conversion values are unresolved hardware measurements, not approval flags.
-# GIM: C2 normal position mode. D0/D1 concern DA mode; no ROS trajectory is generated.
+# GIM: DA absolute position mode. Activation writes and reads back volatile D0/D1.
+# Acceleration/deceleration are applied by the motor firmware; ROS sends positions.
 # Conversion measurements below cover FR IDs 1/5 only; other devices remain unresolved.
 # RS06 encoding half-range and native position wrap period are independent.
-# Internal current, acceleration and thermal protections are configured separately on the motors.
+# Current, speed and thermal protections are configured separately on the motors.
 geometry:
   wheel_base: 0.9603659
   track_width: 0.8095446
   wheel_radius: 0.166956
 devices:
   steering_fr:
+    profile_acceleration_deg_s2: 180.0
+    profile_deceleration_deg_s2: 180.0
     position_counts_per_output_turn: 16384
     speed_feedback_reduction: 1.0
     zero_offset_rad: null
@@ -19,6 +22,8 @@ devices:
     feedback_torque_half_range_nm: 36.0  # User-selected provisional value; not measured.
     feedback_position_wrap_period_rad: 25.132741228718345  # 8*pi, independently observed.
   steering_rr:
+    profile_acceleration_deg_s2: 180.0
+    profile_deceleration_deg_s2: 180.0
     position_counts_per_output_turn: null
     speed_feedback_reduction: null
     zero_offset_rad: null
@@ -28,6 +33,8 @@ devices:
     feedback_torque_half_range_nm: null
     feedback_position_wrap_period_rad: null
   steering_fl:
+    profile_acceleration_deg_s2: 180.0
+    profile_deceleration_deg_s2: 180.0
     position_counts_per_output_turn: null
     speed_feedback_reduction: null
     zero_offset_rad: null
@@ -37,6 +44,8 @@ devices:
     feedback_torque_half_range_nm: null
     feedback_position_wrap_period_rad: null
   steering_rl:
+    profile_acceleration_deg_s2: 180.0
+    profile_deceleration_deg_s2: 180.0
     position_counts_per_output_turn: null
     speed_feedback_reduction: null
     zero_offset_rad: null
