@@ -63,26 +63,31 @@ public:
     p_range_ = real("feedback_position_half_range_rad");
     v_range_ = real("feedback_velocity_half_range_rad_s");
     t_range_ = real("feedback_torque_half_range_nm");
+    position_wrap_period_ = real("feedback_position_wrap_period_rad");
     for (double range : {p_range_, v_range_, t_range_}) {
       if (range <= 0 || !std::isfinite(2 * range))
         throw std::runtime_error("RS06 feedback ranges must be positive and representable");
     }
+    if (position_wrap_period_ <= 0)
+      throw std::runtime_error("RS06 feedback_position_wrap_period_rad must be positive");
     if (info.parameters.count("activation_timeout_ms"))
       timeout_ms_ = integer("activation_timeout_ms", 1, 10000);
     bus_ = CanBusRegistry::get(text("can_iface"));
     if (!bus_) throw std::runtime_error("RS06 cannot open CAN interface");
     auto samples = samples_;
     const auto position_range = p_range_, velocity_range = v_range_, torque_range = t_range_;
+    const auto position_wrap_period = position_wrap_period_;
     for (uint8_t type : {feedback, read_parameter}) {
       const uint32_t reply = CAN_EFF_FLAG | uint32_t(type) << 24 | uint32_t(motor_) << 8 | host_;
       add_filter(bus_, reply, reply_mask,
-        [samples, position_range, velocity_range, torque_range, type](const can_frame &frame) {
+        [samples, position_range, velocity_range, torque_range, position_wrap_period, type](const can_frame &frame) {
           if (frame.can_dlc != 8) return;
           std::lock_guard<std::mutex> lock(samples->mutex);
           if (type == feedback) {
             const double wrapped = bipolar(frame.data, position_range);
             if (samples->have_position)
-              samples->position += std::remainder(wrapped - samples->previous_wrapped, 2 * position_range);
+              // Native position wrap is independent of the CAN encoding range.
+              samples->position += std::remainder(wrapped - samples->previous_wrapped, position_wrap_period);
             else { samples->position = wrapped; samples->have_position = true; }
             samples->previous_wrapped = wrapped;
             samples->velocity = bipolar(frame.data + 2, velocity_range);
@@ -197,6 +202,7 @@ private:
   uint8_t motor_{0}, host_{253};
   int timeout_ms_{1500};
   double p_range_{0}, v_range_{0}, t_range_{0};
+  double position_wrap_period_{0};
   double desired_{0}, position_{0}, velocity_{0}, effort_{0};
   bool active_{false};
 };
