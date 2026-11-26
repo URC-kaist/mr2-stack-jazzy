@@ -1,0 +1,5 @@
+<library path="gim6010_device">
+  <class name="mr2_devices_gim6010/GIM6010Device" type="mr2_devices_gim6010::GIM6010Device" base_class_type="CanDevice">
+    <description>Native CAN adapter with output-shaft SI command/state interfaces.</description>
+  </class>
+</library>

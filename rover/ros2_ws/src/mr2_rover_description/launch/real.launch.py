@@ -25,6 +25,10 @@ def generate_launch_description():
         [desc_pkg, "config", "controllers", "rover_controllers.yaml"]
     )
 
+    rover_variant_arg = DeclareLaunchArgument("rover_variant", default_value="output_actuator")
+    motor_config_arg = DeclareLaunchArgument("motor_config", default_value=PathJoinSubstitution(
+        [desc_pkg, "config", "hardware", "new_rover_motors.yaml"]))
+
     use_sim_time = LaunchConfiguration("use_sim_time")
     enable_manipulator_module = LaunchConfiguration("enable_manipulator_module")
     enable_autonomous_module = LaunchConfiguration("enable_autonomous_module")
@@ -67,6 +71,8 @@ def generate_launch_description():
         xacro_file,
         {
             "ros2_control_mode": "real_hardware",
+            "rover_variant": LaunchConfiguration("rover_variant"),
+            "motor_config": LaunchConfiguration("motor_config"),
             "can_iface": can_iface,
             "ros2_control_config": controller_config,
             "enable_manipulator_module": enable_manipulator_module,
@@ -138,6 +144,8 @@ def generate_launch_description():
 
     return LaunchDescription(
         [
+            rover_variant_arg,
+            motor_config_arg,
             use_sim_time_arg,
             enable_manipulator_module_arg,
             enable_autonomous_module_arg,

@@ -1,7 +1,15 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">n
 
-  <xacro:macro name="rover_can_ros2_control" params="name can_iface:=can0 enable_manipulator_module:=true">
+  <!-- Device-specific protocol conversions; no control policy is inserted here. -->
+  <xacro:macro name="can_device_parameters" params="values names">
+    <xacro:if value="${names}">
+      <param name="${names[0]}">${str(values[names[0]])}</param>
+      <xacro:can_device_parameters values="${values}" names="${names[1:]}"/>
+    </xacro:if>
+  </xacro:macro>
+
+  <xacro:macro name="rover_can_ros2_control" params="name can_iface:=can0 enable_manipulator_module:=true steering_plugin:=mr2_devices_output_actuator/OutputActuatorDevice drive_plugin:=mr2_devices_output_actuator/OutputActuatorDevice motor_parameters:=${dict()}">
     <xacro:property name="enable_manipulator_module_value" value="${enable_manipulator_module}"/>
 
     <ros2_control name="${name}" type="system">
@@ -13,56 +21,68 @@
         <command_interface name="position"/>
         <state_interface name="position"/>
         <param name="actuator">steering_fl</param>
-        <param name="device_plugin">mr2_devices_output_actuator/OutputActuatorDevice</param>
+        <param name="device_plugin">${steering_plugin}</param>
         <param name="node_id">3</param>
         <param name="can_iface">${can_iface}</param>
+        <xacro:if value="${steering_plugin == 'mr2_devices_output_actuator/OutputActuatorDevice'}">
         <param name="command_channel">angle</param>
         <param name="desired_profile">As5600</param>
         <param name="expected_output_min_deg">-120.0</param>
         <param name="expected_output_max_deg">120.0</param>
         <param name="auto_arm">true</param>
+        </xacro:if>
+        <xacro:can_device_parameters values="${motor_parameters.get('steering_fl', dict())}" names="${list(motor_parameters.get('steering_fl', dict()).keys())}"/>
       </joint>
 
       <joint name="fr_steering_joint">
         <command_interface name="position"/>
         <state_interface name="position"/>
         <param name="actuator">steering_fr</param>
-        <param name="device_plugin">mr2_devices_output_actuator/OutputActuatorDevice</param>
+        <param name="device_plugin">${steering_plugin}</param>
         <param name="node_id">1</param>
         <param name="can_iface">${can_iface}</param>
+        <xacro:if value="${steering_plugin == 'mr2_devices_output_actuator/OutputActuatorDevice'}">
         <param name="command_channel">angle</param>
         <param name="desired_profile">As5600</param>
         <param name="expected_output_min_deg">-120.0</param>
         <param name="expected_output_max_deg">120.0</param>
         <param name="auto_arm">true</param>
+        </xacro:if>
+        <xacro:can_device_parameters values="${motor_parameters.get('steering_fr', dict())}" names="${list(motor_parameters.get('steering_fr', dict()).keys())}"/>
       </joint>
 
       <joint name="rl_steering_joint">
         <command_interface name="position"/>
         <state_interface name="position"/>
         <param name="actuator">steering_rl</param>
-        <param name="device_plugin">mr2_devices_output_actuator/OutputActuatorDevice</param>
+        <param name="device_plugin">${steering_plugin}</param>
         <param name="node_id">4</param>
         <param name="can_iface">${can_iface}</param>
+        <xacro:if value="${steering_plugin == 'mr2_devices_output_actuator/OutputActuatorDevice'}">
         <param name="command_channel">angle</param>
         <param name="desired_profile">As5600</param>
         <param name="expected_output_min_deg">-120.0</param>
         <param name="expected_output_max_deg">120.0</param>
         <param name="auto_arm">true</param>
+        </xacro:if>
+        <xacro:can_device_parameters values="${motor_parameters.get('steering_rl', dict())}" names="${list(motor_parameters.get('steering_rl', dict()).keys())}"/>
       </joint>
 
       <joint name="rr_steering_joint">
         <command_interface name="position"/>
         <state_interface name="position"/>
         <param name="actuator">steering_rr</param>
-        <param name="device_plugin">mr2_devices_output_actuator/OutputActuatorDevice</param>
+        <param name="device_plugin">${steering_plugin}</param>
         <param name="node_id">2</param>
         <param name="can_iface">${can_iface}</param>
+        <xacro:if value="${steering_plugin == 'mr2_devices_output_actuator/OutputActuatorDevice'}">
         <param name="command_channel">angle</param>
         <param name="desired_profile">As5600</param>
         <param name="expected_output_min_deg">-120.0</param>
         <param name="expected_output_max_deg">120.0</param>
         <param name="auto_arm">true</param>
+        </xacro:if>
+        <xacro:can_device_parameters values="${motor_parameters.get('steering_rr', dict())}" names="${list(motor_parameters.get('steering_rr', dict()).keys())}"/>
       </joint>
 
       <joint name="fl_wheel_joint">
@@ -70,12 +90,15 @@
         <state_interface name="position"/>
         <state_interface name="velocity"/>
         <param name="actuator">drive_fl</param>
-        <param name="device_plugin">mr2_devices_output_actuator/OutputActuatorDevice</param>
+        <param name="device_plugin">${drive_plugin}</param>
         <param name="node_id">7</param>
         <param name="can_iface">${can_iface}</param>
+        <xacro:if value="${drive_plugin == 'mr2_devices_output_actuator/OutputActuatorDevice'}">
         <param name="command_channel">velocity</param>
         <param name="desired_profile">VelocityOnly</param>
         <param name="auto_arm">true</param>
+        </xacro:if>
+        <xacro:can_device_parameters values="${motor_parameters.get('drive_fl', dict())}" names="${list(motor_parameters.get('drive_fl', dict()).keys())}"/>
       </joint>
 
       <joint name="fr_wheel_joint">
@@ -83,12 +106,15 @@
         <state_interface name="position"/>
         <state_interface name="velocity"/>
         <param name="actuator">drive_fr</param>
-        <param name="device_plugin">mr2_devices_output_actuator/OutputActuatorDevice</param>
+        <param name="device_plugin">${drive_plugin}</param>
         <param name="node_id">5</param>
         <param name="can_iface">${can_iface}</param>
+        <xacro:if value="${drive_plugin == 'mr2_devices_output_actuator/OutputActuatorDevice'}">
         <param name="command_channel">velocity</param>
         <param name="desired_profile">VelocityOnly</param>
         <param name="auto_arm">true</param>
+        </xacro:if>
+        <xacro:can_device_parameters values="${motor_parameters.get('drive_fr', dict())}" names="${list(motor_parameters.get('drive_fr', dict()).keys())}"/>
       </joint>
 
       <joint name="rl_wheel_joint">
@@ -96,12 +122,15 @@
         <state_interface name="position"/>
         <state_interface name="velocity"/>
         <param name="actuator">drive_rl</param>
-        <param name="device_plugin">mr2_devices_output_actuator/OutputActuatorDevice</param>
+        <param name="device_plugin">${drive_plugin}</param>
         <param name="node_id">8</param>
         <param name="can_iface">${can_iface}</param>
+        <xacro:if value="${drive_plugin == 'mr2_devices_output_actuator/OutputActuatorDevice'}">
         <param name="command_channel">velocity</param>
         <param name="desired_profile">VelocityOnly</param>
         <param name="auto_arm">true</param>
+        </xacro:if>
+        <xacro:can_device_parameters values="${motor_parameters.get('drive_rl', dict())}" names="${list(motor_parameters.get('drive_rl', dict()).keys())}"/>
       </joint>
 
       <joint name="rr_wheel_joint">
@@ -109,12 +138,15 @@
         <state_interface name="position"/>
         <state_interface name="velocity"/>
         <param name="actuator">drive_rr</param>
-        <param name="device_plugin">mr2_devices_output_actuator/OutputActuatorDevice</param>
+        <param name="device_plugin">${drive_plugin}</param>
         <param name="node_id">6</param>
         <param name="can_iface">${can_iface}</param>
+        <xacro:if value="${drive_plugin == 'mr2_devices_output_actuator/OutputActuatorDevice'}">
         <param name="command_channel">velocity</param>
         <param name="desired_profile">VelocityOnly</param>
         <param name="auto_arm">true</param>
+        </xacro:if>
+        <xacro:can_device_parameters values="${motor_parameters.get('drive_rr', dict())}" names="${list(motor_parameters.get('drive_rr', dict()).keys())}"/>
       </joint>
 
 

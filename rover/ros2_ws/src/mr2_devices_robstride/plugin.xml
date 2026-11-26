@@ -1,0 +1,5 @@
+<library path="rs06_device">
+  <class name="mr2_devices_robstride/RS06Device" type="mr2_devices_robstride::RS06Device" base_class_type="CanDevice">
+    <description>Native CAN adapter with output-shaft SI command/state interfaces.</description>
+  </class>
+</library>

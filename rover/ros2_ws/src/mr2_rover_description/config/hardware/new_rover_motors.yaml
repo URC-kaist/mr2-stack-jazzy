@@ -1,0 +1,42 @@
+# CAN: 1 Mbps, set externally. No motor settings are written from this file.
+# Null conversion values are unresolved hardware measurements, not approval flags.
+# GIM: C2 normal position mode. D0/D1 concern DA mode; no ROS trajectory is generated.
+# RS06 feedback scales differ between vendor sources; specify the actual firmware profile.
+# Internal current, acceleration and thermal protections are configured separately on the motors.
+geometry:
+  wheel_base: 0.9603659
+  track_width: 0.8095446
+  wheel_radius: 0.166956
+devices:
+  steering_fr:
+    position_counts_per_output_turn: null
+    speed_feedback_reduction: null
+    zero_offset_rad: null
+  drive_fr:
+    feedback_position_half_range_rad: null
+    feedback_velocity_half_range_rad_s: null
+    feedback_torque_half_range_nm: null
+  steering_rr:
+    position_counts_per_output_turn: null
+    speed_feedback_reduction: null
+    zero_offset_rad: null
+  drive_rr:
+    feedback_position_half_range_rad: null
+    feedback_velocity_half_range_rad_s: null
+    feedback_torque_half_range_nm: null
+  steering_fl:
+    position_counts_per_output_turn: null
+    speed_feedback_reduction: null
+    zero_offset_rad: null
+  drive_fl:
+    feedback_position_half_range_rad: null
+    feedback_velocity_half_range_rad_s: null
+    feedback_torque_half_range_nm: null
+  steering_rl:
+    position_counts_per_output_turn: null
+    speed_feedback_reduction: null
+    zero_offset_rad: null
+  drive_rl:
+    feedback_position_half_range_rad: null
+    feedback_velocity_half_range_rad_s: null
+    feedback_torque_half_range_nm: null
