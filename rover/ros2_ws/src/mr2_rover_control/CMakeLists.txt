@@ -17,14 +17,17 @@ find_package(pluginlib REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(mr2_action_interface REQUIRED)
+find_package(control_msgs REQUIRED)
+find_package(realtime_tools REQUIRED)
 
 add_library(${PROJECT_NAME} SHARED
   src/twist_to_commands_controller.cpp
+  src/motor_temperature_broadcaster.cpp
 )
 
 ament_target_dependencies(${PROJECT_NAME}
   rclcpp rclcpp_lifecycle controller_interface pluginlib geometry_msgs
-  nav_msgs mr2_action_interface)
+  nav_msgs mr2_action_interface control_msgs realtime_tools)
 
 target_include_directories(${PROJECT_NAME} PRIVATE
   include

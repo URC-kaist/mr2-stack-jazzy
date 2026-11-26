@@ -101,7 +101,8 @@ public:
   }
 
   void export_state(double *&position, double *&velocity,
-                    double *&effort) override {
+                    double *&effort, double *&temperature) override {
+    temperature = nullptr;
     position = &position_rad_;
     velocity = &velocity_rad_;
     effort = &effort_amp_;

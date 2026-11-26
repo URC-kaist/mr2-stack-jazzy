@@ -28,6 +28,7 @@ struct Reception {
   int32_t counts{0}, speed{0};
   uint32_t acceleration{0}, deceleration{0};
   uint8_t mode{0}, fault{0};
+  double temperature{std::numeric_limits<double>::quiet_NaN()};
 };
 }
 
@@ -101,7 +102,10 @@ public:
         if (opcode == velocity_query) state->speed = signed_le(frame.data + 1);
         if (opcode == profile_acceleration) state->acceleration = unsigned_le(frame.data + 1);
         if (opcode == profile_deceleration) state->deceleration = unsigned_le(frame.data + 1);
-        if (status) { state->mode = frame.data[6]; state->fault = frame.data[7]; }
+        if (status) {
+          state->temperature = frame.data[5];  // AE/CF report unsigned degrees C.
+          state->mode = frame.data[6]; state->fault = frame.data[7];
+        }
         ++state->serial[opcode];
         state->ready.notify_all();
       });
@@ -124,6 +128,7 @@ public:
     // trapezoidal control. A DA acknowledgement is required in either case.
     copy_state();
     active_ = true;
+    status_poll_count_ = 0;
     next_poll_ = std::chrono::steady_clock::now();
     return true;
   }
@@ -150,12 +155,19 @@ public:
     if (now >= next_poll_) {
       send(query(position_query), bus_);
       send(query(velocity_query), bus_);
+      // Reuse the existing 20 ms poll schedule: request temperature at ~5 Hz.
+      if (++status_poll_count_ == 10) {
+        send(query(status_query), bus_);
+        status_poll_count_ = 0;
+      }
       next_poll_ = now + std::chrono::milliseconds(20);
     }
   }
 
-  void export_state(double *&position, double *&velocity, double *&effort) override {
+  void export_state(double *&position, double *&velocity, double *&effort,
+                    double *&temperature) override {
     position = &position_; velocity = &velocity_; effort = &effort_;
+    temperature = &temperature_;
   }
   void export_command(double *&command) override { command = &desired_; }
 
@@ -201,6 +213,7 @@ private:
     std::lock_guard<std::mutex> lock(reception_->mutex);
     position_ = reception_->counts * (tau / counts_per_turn_) - zero_;
     velocity_ = reception_->speed * (tau / (6000.0 * speed_reduction_));
+    temperature_ = reception_->temperature;
   }
   bool fail_activation() {
     RCLCPP_ERROR(logger_, "GIM %u did not confirm initialization", unsigned(address_));
@@ -212,10 +225,12 @@ private:
   rclcpp::Clock log_clock_{RCL_STEADY_TIME};
   std::chrono::steady_clock::time_point next_poll_;
   uint16_t address_{0};
+  unsigned status_poll_count_{0};
   uint32_t acceleration_{3000}, deceleration_{3000};
   int timeout_ms_{1500};
   double counts_per_turn_{0}, speed_reduction_{0}, zero_{0};
   double position_{0}, velocity_{0}, effort_{0}, hold_{0};
+  double temperature_{std::numeric_limits<double>::quiet_NaN()};
   double desired_{std::numeric_limits<double>::quiet_NaN()};
   bool active_{false};
 };

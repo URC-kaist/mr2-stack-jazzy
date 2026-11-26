@@ -25,6 +25,7 @@ struct Samples {
   uint64_t feedback_serial{0}, mode_serial{0};
   uint8_t drive_state{0}, selected_mode{0}, faults{0};
   double position{0}, velocity{0}, torque{0}, previous_wrapped{0};
+  double temperature{std::numeric_limits<double>::quiet_NaN()};
   bool have_position{false};
 };
 }
@@ -92,6 +93,7 @@ public:
             samples->previous_wrapped = wrapped;
             samples->velocity = bipolar(frame.data + 2, velocity_range);
             samples->torque = bipolar(frame.data + 4, torque_range);
+            samples->temperature = (uint16_t(frame.data[6]) << 8 | uint16_t(frame.data[7])) / 10.0;
             samples->drive_state = (frame.can_id >> 22) & 3;
             samples->faults = (frame.can_id >> 16) & 63;
             ++samples->feedback_serial;
@@ -154,8 +156,10 @@ public:
     send(speed(static_cast<float>(command)), bus_);
   }
 
-  void export_state(double *&position, double *&velocity, double *&effort) override {
+  void export_state(double *&position, double *&velocity, double *&effort,
+                    double *&temperature) override {
     position = &position_; velocity = &velocity_; effort = &effort_;
+    temperature = &temperature_;
   }
   void export_command(double *&command) override { command = &desired_; }
 
@@ -190,6 +194,7 @@ private:
   void copy_samples() {
     std::lock_guard<std::mutex> lock(samples_->mutex);
     position_ = samples_->position; velocity_ = samples_->velocity; effort_ = samples_->torque;
+    temperature_ = samples_->temperature;
   }
   bool activation_failed() {
     RCLCPP_ERROR(logger_, "RS06 %u did not confirm velocity-mode initialization", unsigned(motor_));
@@ -204,6 +209,7 @@ private:
   double p_range_{0}, v_range_{0}, t_range_{0};
   double position_wrap_period_{0};
   double desired_{0}, position_{0}, velocity_{0}, effort_{0};
+  double temperature_{std::numeric_limits<double>::quiet_NaN()};
   bool active_{false};
 };
 }

@@ -9,6 +9,13 @@
     </xacro:if>
   </xacro:macro>
 
+  <!-- Temperature bypasses mechanical transmissions and is exported only by these devices. -->
+  <xacro:macro name="motor_temperature_state" params="plugin">
+    <xacro:if value="${plugin in ['mr2_devices_gim6010/GIM6010Device', 'mr2_devices_robstride/RS06Device']}">
+      <state_interface name="temperature"/>
+    </xacro:if>
+  </xacro:macro>
+
   <xacro:macro name="rover_can_ros2_control" params="name can_iface:=can0 enable_manipulator_module:=true steering_plugin:=mr2_devices_output_actuator/OutputActuatorDevice drive_plugin:=mr2_devices_output_actuator/OutputActuatorDevice motor_parameters:=${dict()}">
     <xacro:property name="enable_manipulator_module_value" value="${enable_manipulator_module}"/>
 
@@ -21,6 +28,7 @@
         <command_interface name="position"/>
         <state_interface name="position"/>
         <param name="actuator">steering_fl</param>
+        <xacro:motor_temperature_state plugin="${steering_plugin}"/>
         <param name="device_plugin">${steering_plugin}</param>
         <param name="node_id">3</param>
         <param name="can_iface">${can_iface}</param>
@@ -38,6 +46,7 @@
         <command_interface name="position"/>
         <state_interface name="position"/>
         <param name="actuator">steering_fr</param>
+        <xacro:motor_temperature_state plugin="${steering_plugin}"/>
         <param name="device_plugin">${steering_plugin}</param>
         <param name="node_id">1</param>
         <param name="can_iface">${can_iface}</param>
@@ -55,6 +64,7 @@
         <command_interface name="position"/>
         <state_interface name="position"/>
         <param name="actuator">steering_rl</param>
+        <xacro:motor_temperature_state plugin="${steering_plugin}"/>
         <param name="device_plugin">${steering_plugin}</param>
         <param name="node_id">4</param>
         <param name="can_iface">${can_iface}</param>
@@ -72,6 +82,7 @@
         <command_interface name="position"/>
         <state_interface name="position"/>
         <param name="actuator">steering_rr</param>
+        <xacro:motor_temperature_state plugin="${steering_plugin}"/>
         <param name="device_plugin">${steering_plugin}</param>
         <param name="node_id">2</param>
         <param name="can_iface">${can_iface}</param>
@@ -90,6 +101,7 @@
         <state_interface name="position"/>
         <state_interface name="velocity"/>
         <param name="actuator">drive_fl</param>
+        <xacro:motor_temperature_state plugin="${drive_plugin}"/>
         <param name="device_plugin">${drive_plugin}</param>
         <param name="node_id">7</param>
         <param name="can_iface">${can_iface}</param>
@@ -106,6 +118,7 @@
         <state_interface name="position"/>
         <state_interface name="velocity"/>
         <param name="actuator">drive_fr</param>
+        <xacro:motor_temperature_state plugin="${drive_plugin}"/>
         <param name="device_plugin">${drive_plugin}</param>
         <param name="node_id">5</param>
         <param name="can_iface">${can_iface}</param>
@@ -122,6 +135,7 @@
         <state_interface name="position"/>
         <state_interface name="velocity"/>
         <param name="actuator">drive_rl</param>
+        <xacro:motor_temperature_state plugin="${drive_plugin}"/>
         <param name="device_plugin">${drive_plugin}</param>
         <param name="node_id">8</param>
         <param name="can_iface">${can_iface}</param>
@@ -138,6 +152,7 @@
         <state_interface name="position"/>
         <state_interface name="velocity"/>
         <param name="actuator">drive_rr</param>
+        <xacro:motor_temperature_state plugin="${drive_plugin}"/>
         <param name="device_plugin">${drive_plugin}</param>
         <param name="node_id">6</param>
         <param name="can_iface">${can_iface}</param>

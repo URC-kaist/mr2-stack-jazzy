@@ -62,6 +62,7 @@ public:
       auto &joint_data = get_joint(joint.name);
       joint_data.has_velocity_state = false;
       joint_data.has_effort_state = false;
+      joint_data.has_temperature_state = false;
 
       if (joint.command_interfaces.size() != 1 ||
           (joint.command_interfaces[0].name !=
@@ -84,6 +85,8 @@ public:
           joint_data.has_velocity_state = true;
         } else if (state_iface.name == hardware_interface::HW_IF_EFFORT) {
           joint_data.has_effort_state = true;
+        } else if (state_iface.name == "temperature") {
+          joint_data.has_temperature_state = true;
         } else {
           RCLCPP_ERROR(node_->get_logger(),
                        "Joint %s exposes unsupported state interface '%s'",
@@ -163,7 +166,7 @@ public:
         device_state = {};
 
         dev->export_state(device_state.state_ptr, device_state.velocity_ptr,
-                          device_state.effort_ptr);
+                          device_state.effort_ptr, device_state.temperature_ptr);
         dev->export_command(device_state.command_ptr);
 
         if (!device_state.state_ptr || !device_state.command_ptr) {
@@ -179,6 +182,11 @@ public:
         actuator.configured = true;
         actuator.device = &device_state;
         devs_.push_back(std::move(dev));
+      }
+      if (joint_data.has_temperature_state && !actuator.device->temperature_ptr) {
+        RCLCPP_ERROR(node_->get_logger(), "Device for joint %s does not provide temperature",
+                     joint.name.c_str());
+        return CallbackReturn::ERROR;
       }
     }
 
@@ -352,7 +360,7 @@ public:
   std::vector<hardware_interface::StateInterface>
   export_state_interfaces() override {
     std::vector<hardware_interface::StateInterface> interfaces;
-    interfaces.reserve(info_.joints.size() * 3);
+    interfaces.reserve(info_.joints.size() * 4);
 
     for (const auto &joint : info_.joints) {
       auto it = joint_index_.find(joint.name);
@@ -373,6 +381,9 @@ public:
       if (joint_data.has_effort_state) {
         interfaces.emplace_back(joint.name, hardware_interface::HW_IF_EFFORT,
                                 &joint_data.effort);
+      }
+      if (joint_data.has_temperature_state) {
+        interfaces.emplace_back(joint.name, "temperature", &joint_data.temperature);
       }
     }
 
@@ -483,6 +494,13 @@ public:
       } else if (!std::isfinite(joint.effort)) {
         joint.effort = 0.0;
       }
+      // Temperature belongs to the physical actuator: no transmission ratio,
+      // direction, joint origin or position fallback applies to it.
+      if (joint.has_temperature_state) {
+        const auto *device = actuators_[actuator_index_.at(joint.actuator_name)].device;
+        joint.temperature = device && device->temperature_ptr ? *device->temperature_ptr
+            : std::numeric_limits<double>::quiet_NaN();
+      }
     }
 
     return return_type::OK;
@@ -568,6 +586,7 @@ private:
     double state{std::numeric_limits<double>::quiet_NaN()};
     double velocity{std::numeric_limits<double>::quiet_NaN()};
     double effort{std::numeric_limits<double>::quiet_NaN()};
+    double temperature{std::numeric_limits<double>::quiet_NaN()};
     double lower_limit{-std::numeric_limits<double>::infinity()};
     double upper_limit{std::numeric_limits<double>::infinity()};
     double origin_offset{0.0};
@@ -579,6 +598,7 @@ private:
     std::string actuator_name;
     bool has_velocity_state{false};
     bool has_effort_state{false};
+    bool has_temperature_state{false};
     bool uses_boot_origin{false};
     bool boot_reference_valid{false};
   };
@@ -587,6 +607,7 @@ private:
     double *state_ptr{nullptr};
     double *velocity_ptr{nullptr};
     double *effort_ptr{nullptr};
+    double *temperature_ptr{nullptr};
     double *command_ptr{nullptr};
   };
 

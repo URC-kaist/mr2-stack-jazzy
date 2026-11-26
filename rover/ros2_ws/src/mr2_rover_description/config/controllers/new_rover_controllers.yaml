@@ -7,6 +7,9 @@ controller_manager:
       type: joint_state_broadcaster/JointStateBroadcaster
       publish_rate: 50
 
+    motor_temperature_broadcaster:
+      type: mr2_rover_control/MotorTemperatureBroadcaster
+
     rover_controller:
       type: mr2_rover_control/TwistToCommandsController
 
@@ -15,6 +18,24 @@ controller_manager:
 
     gripper_controller:
       type: position_controllers/JointGroupPositionController
+
+joint_state_broadcaster:
+  ros__parameters:
+    publish_dynamic_joint_states: false
+
+motor_temperature_broadcaster:
+  ros__parameters:
+    joints:
+      - fl_steering_joint
+      - fr_steering_joint
+      - rl_steering_joint
+      - rr_steering_joint
+      - fl_wheel_joint
+      - fr_wheel_joint
+      - rl_wheel_joint
+      - rr_wheel_joint
+    topic: /motor_temperatures
+    publish_rate: 5.0
 
 rover_controller:
   ros__parameters:
