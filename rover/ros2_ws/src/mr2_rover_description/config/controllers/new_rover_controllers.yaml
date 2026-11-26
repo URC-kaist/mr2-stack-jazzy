@@ -39,6 +39,13 @@ motor_temperature_broadcaster:
 
 rover_controller:
   ros__parameters:
+    thermal_protection:
+      enabled: true
+      drive_derate_start_c: 60.0
+      drive_stop_c: 80.0
+      steering_derate_start_c: 55.0
+      steering_stop_c: 65.0
+      max_steering_speed_deg_s: 90.0
     wheel_joints:
       - fl_wheel_joint
       - fr_wheel_joint

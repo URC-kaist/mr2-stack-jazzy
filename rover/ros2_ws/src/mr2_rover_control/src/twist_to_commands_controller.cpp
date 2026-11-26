@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 #include "pluginlib/class_list_macros.hpp"
 
@@ -31,6 +32,12 @@ controller_interface::CallbackReturn TwistToCommandsController::on_init() {
   auto_declare<std::string>("cmd_vel_topic_nominal", "/base/cmd_vel");
   auto_declare<std::string>("cmd_vel_topic_running", "/cmd_vel");
   auto_declare<std::string>("mission_status_topic", "/mission_status");
+  auto_declare<bool>("thermal_protection.enabled", false);
+  auto_declare<double>("thermal_protection.drive_derate_start_c", 60.0);
+  auto_declare<double>("thermal_protection.drive_stop_c", 80.0);
+  auto_declare<double>("thermal_protection.steering_derate_start_c", 55.0);
+  auto_declare<double>("thermal_protection.steering_stop_c", 65.0);
+  auto_declare<double>("thermal_protection.max_steering_speed_deg_s", 90.0);
   return controller_interface::CallbackReturn::SUCCESS;
 }
 
@@ -65,6 +72,10 @@ TwistToCommandsController::state_interface_configuration() const {
   for (const auto &joint : steer) {
     conf.names.push_back(joint + "/position");
   }
+  if (get_node()->get_parameter("thermal_protection.enabled").as_bool()) {
+    for (const auto &joint : wheels) conf.names.push_back(joint + "/temperature");
+    for (const auto &joint : steer) conf.names.push_back(joint + "/temperature");
+  }
   return conf;
 }
 
@@ -97,6 +108,23 @@ TwistToCommandsController::on_configure(const rclcpp_lifecycle::State &) {
   steering_error_ratio_rad_ = (steer_err_ratio_deg > 0.0)
                                   ? steer_err_ratio_deg * M_PI / 180.0
                                   : max_steer_;
+  thermal_protection_enabled_ = get_node()->get_parameter("thermal_protection.enabled").as_bool();
+  drive_derate_start_c_ = get_node()->get_parameter("thermal_protection.drive_derate_start_c").as_double();
+  drive_stop_c_ = get_node()->get_parameter("thermal_protection.drive_stop_c").as_double();
+  steering_derate_start_c_ = get_node()->get_parameter("thermal_protection.steering_derate_start_c").as_double();
+  steering_stop_c_ = get_node()->get_parameter("thermal_protection.steering_stop_c").as_double();
+  const double steering_speed_deg = get_node()->get_parameter("thermal_protection.max_steering_speed_deg_s").as_double();
+  if (thermal_protection_enabled_ &&
+      (!std::isfinite(drive_derate_start_c_) || !std::isfinite(drive_stop_c_) ||
+       !std::isfinite(steering_derate_start_c_) || !std::isfinite(steering_stop_c_) ||
+       drive_derate_start_c_ >= drive_stop_c_ || steering_derate_start_c_ >= steering_stop_c_ ||
+       !std::isfinite(drive_stop_c_ - drive_derate_start_c_) ||
+       !std::isfinite(steering_stop_c_ - steering_derate_start_c_) ||
+       !std::isfinite(steering_speed_deg) || steering_speed_deg <= 0)) {
+    RCLCPP_ERROR(get_node()->get_logger(), "Invalid thermal protection thresholds or steering speed");
+    return controller_interface::CallbackReturn::ERROR;
+  }
+  thermal_max_steering_speed_ = steering_speed_deg * (M_PI / 180.0);
 
   const auto odom_wheel_drive_enabled =
       get_node()->get_parameter("odom_wheel_drive_enabled").as_bool_array();
@@ -175,7 +203,19 @@ TwistToCommandsController::on_activate(const rclcpp_lifecycle::State &) {
   limited_twist_.linear.x = 0.0;
   limited_twist_.linear.y = 0.0;
   limited_twist_.angular.z = 0.0;
-  publishZeros();
+  thermal_stop_active_ = false;
+  thermal_derating_ = false;
+  if (thermal_protection_enabled_) {
+    if (state_interfaces_.size() != 16) return controller_interface::CallbackReturn::ERROR;
+    for (size_t i = 0; i < 4; ++i) {
+      thermal_steering_targets_[i] = state_interfaces_[i + 4].get_optional().value_or(
+          std::numeric_limits<double>::quiet_NaN());
+      command_interfaces_[i].set_value(0.0);
+      command_interfaces_[i + 4].set_value(thermal_steering_targets_[i]);
+    }
+  } else {
+    publishZeros();
+  }
   return controller_interface::CallbackReturn::SUCCESS;
 }
 
@@ -184,7 +224,15 @@ TwistToCommandsController::on_deactivate(const rclcpp_lifecycle::State &) {
   limited_twist_.linear.x = 0.0;
   limited_twist_.linear.y = 0.0;
   limited_twist_.angular.z = 0.0;
-  publishZeros();
+  if (thermal_protection_enabled_) {
+    for (size_t i = 0; i < 4; ++i) {
+      command_interfaces_[i].set_value(0.0);
+      command_interfaces_[i + 4].set_value(state_interfaces_[i + 4].get_optional().value_or(
+          std::numeric_limits<double>::quiet_NaN()));
+    }
+  } else {
+    publishZeros();
+  }
   return controller_interface::CallbackReturn::SUCCESS;
 }
 
@@ -220,6 +268,71 @@ void TwistToCommandsController::publishZeros() {
     command_interfaces_[i].set_value(0.0);
     command_interfaces_[i + 4].set_value(0.0);
   }
+}
+
+void TwistToCommandsController::applyThermalProtection(double dt) {
+  if (!thermal_protection_enabled_) return;
+  double scale = 1.0, limiting_temperature = 0.0;
+  size_t limiting_joint = 0;
+  // First eight states retain their original order. Temperatures follow as
+  // four wheel states, then four steering states, all in FL/FR/RL/RR order.
+  for (size_t i = 0; i < 8; ++i) {
+    const double temperature = state_interfaces_[i + 8].get_optional().value_or(
+        std::numeric_limits<double>::quiet_NaN());
+    if (std::isnan(temperature)) continue;  // Explicit operator policy: NaN does not restrict motion.
+    const double start = i < 4 ? drive_derate_start_c_ : steering_derate_start_c_;
+    const double stop = i < 4 ? drive_stop_c_ : steering_stop_c_;
+    const double candidate = std::clamp((stop - temperature) / (stop - start), 0.0, 1.0);
+    if (candidate < scale) {
+      scale = candidate; limiting_joint = i; limiting_temperature = temperature;
+    }
+  }
+  const auto &joint = limiting_joint < 4 ? wheel_joints_[limiting_joint]
+                                        : steering_joints_[limiting_joint - 4];
+  if (scale == 0.0) {
+    if (!thermal_stop_active_) {
+      for (size_t i = 0; i < 4; ++i)
+        thermal_steering_targets_[i] = state_interfaces_[i + 4].get_optional().value_or(
+            std::numeric_limits<double>::quiet_NaN());
+      RCLCPP_ERROR(get_node()->get_logger(),
+          "Thermal stop: %s reports %.1f C. Wheel speed commands are zero; steering is held; motor outputs remain enabled.",
+          joint.c_str(), limiting_temperature);
+    }
+    thermal_stop_active_ = true;
+    thermal_derating_ = false;
+    limited_twist_ = geometry_msgs::msg::Twist{};
+    for (size_t i = 0; i < 4; ++i) {
+      command_interfaces_[i].set_value(0.0);
+      command_interfaces_[i + 4].set_value(thermal_steering_targets_[i]);
+    }
+    return;
+  }
+  if (thermal_stop_active_)
+    RCLCPP_WARN(get_node()->get_logger(), "Thermal stop cleared automatically; current temperature scale is %.3f", scale);
+  thermal_stop_active_ = false;
+  if (scale < 1.0) {
+    if (!thermal_derating_) {
+      // Start from measured angles, not a previous goal that the motor may not
+      // have reached yet. The DA firmware keeps its existing trajectory limits.
+      for (size_t i = 0; i < 4; ++i)
+        thermal_steering_targets_[i] = state_interfaces_[i + 4].get_optional().value_or(
+            std::numeric_limits<double>::quiet_NaN());
+      RCLCPP_WARN(get_node()->get_logger(), "Thermal derating: %s reports %.1f C, common speed scale %.3f",
+                  joint.c_str(), limiting_temperature, scale);
+    }
+    const double step = thermal_max_steering_speed_ * scale * std::max(0.0, dt);
+    for (size_t i = 0; i < 4; ++i) {
+      const double target = command_interfaces_[i + 4].get_optional().value_or(
+          std::numeric_limits<double>::quiet_NaN());
+      if (std::isfinite(target) && std::isfinite(thermal_steering_targets_[i]))
+        thermal_steering_targets_[i] += std::clamp(target - thermal_steering_targets_[i], -step, step);
+      command_interfaces_[i + 4].set_value(thermal_steering_targets_[i]);
+      command_interfaces_[i].set_value(command_interfaces_[i].get_optional().value_or(0.0) * scale);
+    }
+  } else if (thermal_derating_) {
+    RCLCPP_INFO(get_node()->get_logger(), "Thermal derating cleared");
+  }
+  thermal_derating_ = scale < 1.0;
 }
 
 bool TwistToCommandsController::fillWheelStates(
@@ -513,6 +626,10 @@ TwistToCommandsController::update(const rclcpp::Time &,
     // Ensure outputs stay zeroed when commands stale
     publishZeros();
   }
+
+  // Apply last so command timeout and normal kinematics cannot overwrite a
+  // thermal stop with a zero-angle steering command.
+  applyThermalProtection(dt);
 
   return controller_interface::return_type::OK;
 }
