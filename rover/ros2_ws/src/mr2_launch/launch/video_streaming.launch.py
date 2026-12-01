@@ -7,7 +7,7 @@ from mr2_launch.env import load_mr2_env
 
 
 def generate_launch_description():
-    load_mr2_env(required=["MR2_BASE_IP"])
+    load_mr2_env()
 
     video_config_arg = DeclareLaunchArgument(
         "video_config",
@@ -32,6 +32,7 @@ def generate_launch_description():
         executable="video_streaming_node",
         name="video_streaming",
         output="screen",
+        additional_env={"MR2_BASE_IP": LaunchConfiguration("video_base_host")},
         parameters=[
             {
                 "video_config_path": LaunchConfiguration("video_config"),

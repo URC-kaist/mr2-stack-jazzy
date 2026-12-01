@@ -7,23 +7,29 @@ This script intentionally does not use ROS. It checks:
   - one XBee USB serial adapter
   - five V4L2 camera symlinks
   - one RealSense device
-  - eight NoFW CAN actuators
+  - four GIM steering motors and four RS06 drive motors
   - two battery monitor CAN status streams
   - optional module-specific hardware
 
-It always runs scripts/can0.bash before checking CAN telemetry.
+CAN must already be UP at 1 Mbps. Motor queries are read-only: no motor
+enable/stop, mode change, target, fault clear, calibration or NV save is sent.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
+import math
 import os
 import re
 import shutil
+import socket
 import stat
+import struct
 import subprocess
 import sys
-from dataclasses import dataclass, field
+import time
+from dataclasses import dataclass
 from pathlib import Path
 
 
@@ -34,10 +40,8 @@ MANIPULATOR_CAMERAS = ("videoGRIPPER", "videoARM")
 REALSENSE_VIDEO = "videoRGBD"
 XBEE_DEVICE = "ttyXBEE"
 CAN_IFACE = "can0"
-CAN_DURATION_SEC = 10.0
 BATTERY_DURATION_SEC = 12.0
 AK_DURATION_SEC = 5.0
-NOFW_NODES = (1, 2, 3, 4, 5, 6, 7, 8)
 AK_MOTOR_IDS = (101, 102, 103, 104, 105, 106)
 UBLOX_VENDOR = "1546"
 UBLOX_PRODUCT = "01a9"
@@ -61,30 +65,6 @@ STATUS_COLORS = {
     "FAIL": "\033[31m",
 }
 RESET_COLOR = "\033[0m"
-
-
-@dataclass
-class FrameStats:
-    count: int = 0
-    first: float | None = None
-    last: float | None = None
-    intervals_ms: list[float] = field(default_factory=list)
-    payload: list[int] = field(default_factory=list)
-
-    def add(self, timestamp: float, payload: list[int]) -> None:
-        self.count += 1
-        self.payload = payload
-        if self.first is None:
-            self.first = timestamp
-        if self.last is not None:
-            self.intervals_ms.append((timestamp - self.last) * 1000.0)
-        self.last = timestamp
-
-    @property
-    def mean_ms(self) -> float | None:
-        if not self.intervals_ms:
-            return None
-        return sum(self.intervals_ms) / len(self.intervals_ms)
 
 
 def run(
@@ -328,252 +308,248 @@ def check_realsense(device_name: str) -> list[CheckResult]:
     return results
 
 
-def parse_can_capture(lines: list[str]) -> dict[tuple[str, int], FrameStats]:
-    stats: dict[tuple[str, int], FrameStats] = {}
-    pattern = re.compile(
-        r"\(([0-9.]+)\)\s+\S+\s+([0-9A-Fa-f]+)\s+\[(\d+)\]\s+((?:[0-9A-Fa-f]{2}\s*)+)"
-    )
-    for line in lines:
-        match = pattern.search(line)
-        if not match:
-            continue
-        timestamp = float(match.group(1))
-        can_id = int(match.group(2), 16)
-        dlc = int(match.group(3))
-        payload = [int(byte, 16) for byte in re.findall(r"[0-9A-Fa-f]{2}", match.group(4))]
-        if len(payload) != dlc:
-            continue
-
-        family: str | None = None
-        node: int | None = None
-        if 0x5F0 <= can_id <= 0x5FF and dlc == 8:
-            family = "diag"
-            node = can_id - 0x5F0
-        elif 0x400 <= can_id <= 0x4FF:
-            base = can_id & 0x7F0
-            node = can_id & 0x00F
-            if base == 0x400 and dlc == 4:
-                family = "angle"
-            elif base == 0x410 and dlc == 4:
-                family = "velocity"
-            elif base == 0x420 and dlc == 8:
-                family = "limits"
-            elif base == 0x430 and dlc == 8:
-                family = "config"
-
-        if family and node and 1 <= node <= 15:
-            stats.setdefault((family, node), FrameStats()).add(timestamp, payload)
-    return stats
+DEFAULT_MOTOR_CONFIG = REPO_ROOT / "rover/ros2_ws/src/mr2_rover_description/config/hardware/new_rover_motors.yaml"
+STEERING = {1: "steering_fr", 2: "steering_rr", 3: "steering_fl", 4: "steering_rl"}
+DRIVE = {5: "drive_fr", 6: "drive_rr", 7: "drive_fl", 8: "drive_rl"}
+CAN_FRAME = struct.Struct("=IB3x8s")
+CAN_FLAGS = socket.CAN_EFF_FLAG | socket.CAN_RTR_FLAG | socket.CAN_ERR_FLAG
 
 
-def profile_name(value: int) -> str:
-    return ("VelocityOnly", "As5600", "TmagLut", "DirectInput")[value] if 0 <= value <= 3 else str(value)
-
-
-def mode_name(value: int) -> str:
-    if value == 1:
-        return "angle"
-    if value == 2:
-        return "velocity"
-    return str(value)
-
-
-def decode_diag(payload: list[int]) -> dict[str, int | str]:
-    flags = payload[4]
-    return {
-        "magic": payload[0],
-        "stored": profile_name(payload[1]),
-        "active": profile_name(payload[2]),
-        "mode": mode_name(payload[3]),
-        "vel": 1 if flags & 0x01 else 0,
-        "angle": 1 if flags & 0x02 else 0,
-        "foc_cal": 1 if flags & 0x04 else 0,
-        "out_cal": 1 if flags & 0x08 else 0,
-        "cal_load": (flags >> 4) & 0x03,
-        "fault": payload[5],
-        "need_cal": 1 if payload[6] & 0x01 else 0,
-        "profile_result": (payload[6] >> 4) & 0x0F,
-        "feedback_req": 1 if payload[7] & 0x01 else 0,
-        "armed": 1 if payload[7] & 0x02 else 0,
-    }
-
-
-def diag_summary(decoded: dict[str, int | str]) -> str:
-    return (
-        f"magic=0x{decoded['magic']:02X} stored={decoded['stored']} active={decoded['active']} "
-        f"mode={decoded['mode']} vel={decoded['vel']} angle={decoded['angle']} "
-        f"foc_cal={decoded['foc_cal']} out_cal={decoded['out_cal']} cal_load={decoded['cal_load']} "
-        f"fault={decoded['fault']} need_cal={decoded['need_cal']} "
-        f"profile_result={decoded['profile_result']} feedback_req={decoded['feedback_req']} "
-        f"armed={decoded['armed']}"
-    )
-
-
-def format_period(stats: FrameStats) -> str:
-    mean = stats.mean_ms
-    if mean is None:
-        return f"count={stats.count} mean=-"
-    return f"count={stats.count} mean={mean:.1f}ms min={min(stats.intervals_ms):.1f}ms max={max(stats.intervals_ms):.1f}ms"
-
-
-def expected_count(duration: float, period_ms: float, fraction: float = 0.65) -> int:
-    return max(1, int((duration * 1000.0 / period_ms) * fraction))
-
-
-def validate_period(
-    stats: FrameStats | None,
-    duration: float,
-    period_ms: float,
-    tolerance: float,
-) -> tuple[str, str]:
-    minimum = expected_count(duration, period_ms)
-    if stats is None or stats.count == 0:
-        return "FAIL", "missing"
-    status = "OK"
-    details = [format_period(stats)]
-    if stats.count < minimum:
-        status = "FAIL"
-        details.append(f"expected at least {minimum}")
-    mean = stats.mean_ms
-    if mean is not None and abs(mean - period_ms) > tolerance:
-        status = "WARN" if status == "OK" else status
-        details.append(f"nominal {period_ms:.0f}ms")
-    return status, ", ".join(details)
-
-
-def merge_status(first: str, second: str) -> str:
-    order = {"OK": 0, "WARN": 1, "FAIL": 2}
-    return first if order[first] >= order[second] else second
-
-
-def check_diag_payload(node: int, stats: FrameStats | None) -> tuple[str, str]:
-    if stats is None or not stats.payload:
-        return "FAIL", "no diagnostic payload"
-    decoded = decode_diag(stats.payload)
-    status = "OK"
-    issues: list[str] = []
-
-    expected_profile = "As5600" if node <= 4 else "VelocityOnly"
-    expected_mode = "angle" if node <= 4 else "velocity"
-    expected_angle = 1 if node <= 4 else 0
-    expected_feedback = 1 if node <= 4 else 0
-    required = {
-        "magic": 0xFB,
-        "stored": expected_profile,
-        "active": expected_profile,
-        "mode": expected_mode,
-        "vel": 1,
-        "angle": expected_angle,
-        "foc_cal": 1,
-        "out_cal": 1,
-        "cal_load": 1,
-        "fault": 0,
-        "need_cal": 0,
-        "profile_result": 0,
-        "feedback_req": expected_feedback,
-    }
-    for key, expected in required.items():
-        if decoded[key] != expected:
-            status = "FAIL"
-            issues.append(f"{key}={decoded[key]} expected {expected}")
-    if decoded["armed"] != 0:
-        status = merge_status(status, "WARN")
-        issues.append(f"armed={decoded['armed']}")
-
-    detail = diag_summary(decoded)
-    if issues:
-        detail += " (" + ", ".join(issues) + ")"
-    return status, detail
-
-
-def run_can0_setup(iface: str) -> CheckResult:
-    script = REPO_ROOT / "scripts" / "can0.bash"
-    if not script.exists():
-        return CheckResult("CAN setup", "FAIL", f"{script} missing")
-    proc = subprocess.run(
-        [str(script), iface],
-        cwd=str(REPO_ROOT),
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    detail_lines = (proc.stdout + proc.stderr).strip().splitlines()
-    detail = detail_lines[-1] if detail_lines else f"ran {script}"
-    return CheckResult("CAN setup", "OK" if proc.returncode == 0 else "FAIL", detail)
-
-
-def capture_can(iface: str, duration: float) -> tuple[int, list[str], str]:
-    if shutil.which("candump") is None:
-        return 127, [], "candump not found. Install can-utils."
-
-    argv = ["candump", "-ta", f"{iface},400:700", f"{iface},5F0:7F0"]
-    proc = subprocess.Popen(
-        argv,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
+def load_motor_config(path: Path) -> tuple[str, dict]:
+    # Import lazily: USB/camera checks and --help do not require PyYAML.
+    import yaml
+    text = path.read_text()
     try:
-        stdout, stderr = proc.communicate(timeout=duration)
-    except subprocess.TimeoutExpired:
-        proc.terminate()
+        config = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise ValueError(f"{path}: invalid YAML: {exc}") from exc
+    if not isinstance(config, dict) or not isinstance(config.get("devices"), dict):
+        raise ValueError(f"{path}: expected a devices mapping")
+    return text, config
+
+
+def motor_number(values: dict, key: str, *, positive: bool = False) -> float:
+    if not isinstance(values, dict):
+        raise ValueError("motor parameters must be a mapping")
+    value = values.get(key)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"{key} must be a finite number (not null)")
+    if positive and value <= 0:
+        raise ValueError(f"{key} must be positive")
+    return float(value)
+
+
+def check_can_interface(iface: str) -> CheckResult:
+    """Inspect only. In particular, never call can0.bash from a health check."""
+    try:
+        proc = run(["ip", "-details", "-json", "link", "show", "dev", iface], timeout=3)
+        if proc.returncode:
+            return CheckResult("CAN interface", "FAIL", proc.stderr.strip() or f"{iface} missing")
+        info = json.loads(proc.stdout)[0]
+        link = info.get("linkinfo", {})
+        kind, data = link.get("info_kind"), link.get("info_data", {})
+        if kind not in ("can", "vcan") or "UP" not in info.get("flags", []):
+            return CheckResult("CAN interface", "FAIL", f"{iface}: expected an UP CAN interface")
+        if kind == "vcan":
+            return CheckResult("CAN interface", "WARN", f"{iface}: virtual CAN; physical bitrate not tested")
+        bitrate = data.get("bittiming", {}).get("bitrate")
+        state = data.get("state", "unknown")
+        status = "OK" if bitrate == 1000000 and state == "ERROR-ACTIVE" else "FAIL"
+        return CheckResult("CAN interface", status,
+                           f"{iface}: bitrate={bitrate}, state={state}; expected 1000000 bit/s, ERROR-ACTIVE")
+    except (OSError, ValueError, IndexError, subprocess.TimeoutExpired) as exc:
+        return CheckResult("CAN interface", "FAIL", str(exc))
+
+
+class MotorCAN:
+    """Addressed, read-only classic-CAN queries shared with zero_steering.bash.
+
+    GIM: only A2/A3/AE and one-byte D0/D1 reads. RS06: only Type 17 reads.
+    No enable, stop, position/speed target, fault clear, zero or NV-save command.
+    """
+
+    def __init__(self, iface: str, timeout: float = 0.3):
+        if not math.isfinite(timeout) or not 0 < timeout <= 10:
+            raise ValueError("timeout must be in (0, 10] seconds")
+        self.timeout = timeout
+        self.feedback: dict[tuple[int, int], tuple[float, int, bytes]] = {}
+        self.socket = socket.socket(socket.AF_CAN, socket.SOCK_RAW, socket.CAN_RAW)
         try:
-            stdout, stderr = proc.communicate(timeout=1.0)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            stdout, stderr = proc.communicate(timeout=1.0)
-    return proc.returncode if proc.returncode is not None else 0, stdout.splitlines(), stderr.strip()
+            # CAN_ERR_FLAG has special meaning in a kernel filter mask; reject
+            # error frames in _receive instead of putting that bit in the mask.
+            frame_mask = socket.CAN_EFF_FLAG | socket.CAN_RTR_FLAG
+            filters = [(node, frame_mask | socket.CAN_SFF_MASK) for node in STEERING]
+            filters += [(socket.CAN_EFF_FLAG | kind << 24, frame_mask | 0x1F000000)
+                        for kind in (2, 17)]
+            self.socket.setsockopt(socket.SOL_CAN_RAW, socket.CAN_RAW_FILTER,
+                                   b"".join(struct.pack("=II", *item) for item in filters))
+            self.socket.settimeout(timeout)
+            self.socket.bind((iface,))
+        except BaseException:
+            self.socket.close()
+            raise
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.socket.close()
+
+    def _receive(self, deadline: float) -> tuple[int, bytes] | None:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+        self.socket.settimeout(remaining)
+        try:
+            raw = self.socket.recv(CAN_FRAME.size)
+        except socket.timeout:
+            return None
+        if len(raw) != CAN_FRAME.size:
+            return None
+        cid, dlc, data = CAN_FRAME.unpack(raw)
+        if cid & (socket.CAN_RTR_FLAG | socket.CAN_ERR_FLAG) or dlc > 8:
+            return None
+        data = data[:dlc]
+        if (cid & socket.CAN_EFF_FLAG and (cid >> 24 & 31) == 2 and dlc == 8
+                and not data.startswith(b"\x00\xc4\x56")):
+            self.feedback[(cid >> 8 & 255, cid & 255)] = (time.monotonic(), cid, data)
+        return cid, data
+
+    def _exchange(self, cid: int, data: bytes, matches) -> tuple[int, bytes]:
+        # Keep the send allowlist here, not just at callers.
+        if cid & socket.CAN_EFF_FLAG:
+            allowed = ((cid >> 24 & 31) == 17 and (cid & 255) in DRIVE
+                       and len(data) == 8 and data[2:] == bytes(6))
+        else:
+            allowed = (cid in {0x100 | n for n in STEERING} and len(data) == 1
+                       and data[0] in (0xA2, 0xA3, 0xAE, 0xD0, 0xD1))
+        if cid & (socket.CAN_RTR_FLAG | socket.CAN_ERR_FLAG) or not allowed:
+            raise ValueError("Only addressed motor read queries are allowed")
+        self.socket.settimeout(self.timeout)
+        self.socket.send(CAN_FRAME.pack(cid, len(data), data))
+        deadline = time.monotonic() + self.timeout
+        while time.monotonic() < deadline:
+            reply = self._receive(deadline)
+            if reply is not None and matches(*reply):
+                return reply
+        raise TimeoutError(f"no valid reply to CAN {cid & socket.CAN_EFF_MASK:08X}#{data.hex()}")
+
+    def gim_read(self, node: int, opcode: int) -> bytes:
+        length = {0xA2: 5, 0xA3: 7, 0xAE: 8, 0xD0: 5, 0xD1: 5}[opcode]
+        _, data = self._exchange(0x100 | node, bytes([opcode]),
+                                 lambda cid, p: cid == node and len(p) == length and p[0] == opcode)
+        return data
+
+    def rs_read(self, node: int, index: int, fmt: str = "f", host: int = 253):
+        if not 0 <= host <= 255 or host == node:
+            raise ValueError("invalid RS06 host_id")
+        query = socket.CAN_EFF_FLAG | 17 << 24 | host << 8 | node
+        reply = socket.CAN_EFF_FLAG | 17 << 24 | node << 8 | host
+        cid, data = self._exchange(query, struct.pack("<H6x", index),
+            lambda ident, p: (ident & ~0x00FF0000) == reply and len(p) == 8
+            and int.from_bytes(p[:2], "little") == index)
+        if cid & 0x00FF0000 or data[2:4] != bytes(2):
+            raise ValueError(f"RS06 {node}: register 0x{index:04X} read error {(cid >> 16) & 255}")
+        value = struct.unpack_from("<" + fmt, data, 4)[0]
+        if not math.isfinite(value):
+            raise ValueError(f"RS06 {node}: nonfinite register 0x{index:04X}")
+        return value
+
+    def listen(self, seconds: float) -> None:
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            self._receive(deadline)
 
 
-def check_can(iface: str, duration: float, expected_nodes: tuple[int, ...]) -> list[CheckResult]:
-    ip = shutil.which("ip")
-    if ip is None:
-        return [CheckResult("CAN interface", "FAIL", "ip command not found")]
-    proc = run([ip, "link", "show", iface])
-    if proc.returncode != 0:
-        return [CheckResult("CAN interface", "FAIL", f"{iface} not found")]
+def check_gim(bus: MotorCAN, node: int, values: dict) -> CheckResult:
+    name = f"GIM {node} {STEERING[node][-2:].upper()}"
+    try:
+        scale = motor_number(values, "position_counts_per_output_turn", positive=True)
+        reduction = motor_number(values, "speed_feedback_reduction", positive=True)
+        status = bus.gim_read(node, 0xAE)
+        position = int.from_bytes(bus.gim_read(node, 0xA3)[3:7], "little", signed=True)
+        speed = int.from_bytes(bus.gim_read(node, 0xA2)[1:5], "little", signed=True)
+        fault, mode = status[7], status[6]
+        parts = [f"mode={mode}, fault=0x{fault:02X}, temperature={status[5]}C",
+                 f"bus={int.from_bytes(status[1:3], 'little') / 100:.2f}V",
+                 f"position={position}count ({position * math.tau / scale:.6f}rad native)",
+                 f"velocity={speed * math.tau / (6000 * reduction):.6f}rad/s"]
+        result = "FAIL" if fault else "OK"
+        zero = values.get("zero_offset_rad")
+        if zero is None:
+            if result == "OK": result = "WARN"
+            parts.append("mounting zero unset; ROS configuration incomplete")
+        else:
+            parts.append(f"steering={position * math.tau / scale - motor_number(values, 'zero_offset_rad'):.6f}rad")
+        for opcode, key in ((0xD0, "profile_acceleration_deg_s2"), (0xD1, "profile_deceleration_deg_s2")):
+            try:
+                raw = int.from_bytes(bus.gim_read(node, opcode)[1:5], "little")
+                expected = motor_number(values, key, positive=True)
+                parts.append(f"{key}={raw * 0.06:g} (configured {expected:g}; applied on ROS activation)")
+                if mode in (4, 6) and abs(raw * 0.06 - expected) > 0.031 and result == "OK":
+                    result = "WARN"
+            except (OSError, ValueError) as exc:
+                if result == "OK": result = "WARN"
+                parts.append(str(exc))
+        return CheckResult(name, result, status_join(parts))
+    except (OSError, ValueError, TypeError) as exc:
+        return CheckResult(name, "FAIL", str(exc))
 
-    results = [CheckResult("CAN interface", "OK", proc.stdout.strip().splitlines()[0])]
-    rc, lines, stderr = capture_can(iface, duration)
-    if rc not in (0, -15, -9):
-        results.append(CheckResult("CAN capture", "FAIL", stderr or f"candump exit code {rc}"))
-        return results
-    if not lines:
-        results.append(CheckResult("CAN capture", "FAIL", f"no NoFW frames captured on {iface} for {duration:g}s"))
-        return results
 
-    stats = parse_can_capture(lines)
-    results.append(CheckResult("CAN capture", "OK", f"captured {len(lines)} NoFW frame(s) in {duration:g}s"))
+def check_rs06(bus: MotorCAN, node: int, values: dict) -> CheckResult:
+    name = f"RS06 {node} {DRIVE[node][-2:].upper()}"
+    parts: list[str] = []
+    result = "OK"
+    try:
+        if not isinstance(values, dict):
+            raise ValueError("motor parameters must be a mapping")
+        host = values.get("host_id", 253)
+        if isinstance(host, bool) or not isinstance(host, int):
+            raise ValueError("host_id must be an integer")
+        parts.append(f"run_mode={bus.rs_read(node, 0x7005, 'B', host)}")
+        # Parameter reads also work when disabled and not emitting Type 2.
+        for index, label, fmt, divisor in (
+            (0x7019, "native_position_rad", "f", 1), (0x701C, "bus_V", "f", 1),
+            (0x7018, "current_limit_A", "f", 1), (0x7022, "acceleration_rad_s2", "f", 1),
+            (0x7028, "CAN_timeout_ms", "I", 20), (0x3022, "fault_status", "I", 1),
+            (0x3006, "motor_NTC_C", "h", 10),
+        ):
+            try:
+                value = bus.rs_read(node, index, fmt, host) / divisor
+                parts.append(f"{label}={value:g}")
+                if index == 0x3022 and value != 0:
+                    result = "FAIL"
+            except (OSError, ValueError) as exc:
+                if result == "OK": result = "WARN"
+                parts.append(str(exc))
+        bus.listen(0.05)
+        feedback = bus.feedback.get((node, host))
+        if feedback and time.monotonic() - feedback[0] <= 0.5:
+            _, cid, data = feedback
+            p, v, torque, temp = struct.unpack(">HHHH", data)
+            position = (2 * p / 65535 - 1) * motor_number(values, "feedback_position_half_range_rad", positive=True)
+            velocity = (2 * v / 65535 - 1) * motor_number(values, "feedback_velocity_half_range_rad_s", positive=True)
+            effort = (2 * torque / 65535 - 1) * motor_number(values, "feedback_torque_half_range_nm", positive=True)
+            parts += [f"Type2 state={cid >> 22 & 3}, fault=0x{cid >> 16 & 63:02X}",
+                      f"P={position:.6f}rad wrapped, V={velocity:.6f}rad/s, T={effort:.4f}Nm (provisional scale), temperature={temp / 10:g}C"]
+            if cid >> 16 & 63: result = "FAIL"
+        else:
+            # Do not send stop/enable/write merely to obtain a Type-2 response.
+            if result == "OK": result = "WARN"
+            parts.append("parameter communication OK; no recent Type2; enabled state/PVT not verified")
+        return CheckResult(name, result, status_join(parts))
+    except (OSError, ValueError, TypeError) as exc:
+        return CheckResult(name, "FAIL", status_join(parts + [str(exc)]))
 
-    for node in expected_nodes:
-        node_status = "OK"
-        details: list[str] = []
 
-        diag_stats = stats.get(("diag", node))
-        period_status, period_detail = validate_period(diag_stats, duration, 500.0, 75.0)
-        payload_status, payload_detail = check_diag_payload(node, diag_stats)
-        node_status = merge_status(node_status, period_status)
-        node_status = merge_status(node_status, payload_status)
-        details.append(f"diag {period_detail}")
-        details.append(payload_detail)
-
-        for family in ("angle", "velocity"):
-            family_status, family_detail = validate_period(stats.get((family, node)), duration, 50.0, 15.0)
-            node_status = merge_status(node_status, family_status)
-            details.append(f"{family} {family_detail}")
-
-        config_status, config_detail = validate_period(stats.get(("config", node)), duration, 500.0, 75.0)
-        node_status = merge_status(node_status, config_status)
-        details.append(f"config {config_detail}")
-
-        if node <= 4:
-            limits_status, limits_detail = validate_period(stats.get(("limits", node)), duration, 500.0, 75.0)
-            node_status = merge_status(node_status, limits_status)
-            details.append(f"limits {limits_detail}")
-
-        results.append(CheckResult(f"NoFW node {node}", node_status, status_join(details)))
-
-    return results
+def check_motors(iface: str, config_path: Path, timeout: float) -> list[CheckResult]:
+    try:
+        _, config = load_motor_config(config_path)
+        with MotorCAN(iface, timeout) as bus:
+            return [check_gim(bus, node, config["devices"].get(key, {})) for node, key in STEERING.items()] + [
+                check_rs06(bus, node, config["devices"].get(key, {})) for node, key in DRIVE.items()]
+    except (OSError, ValueError, ImportError) as exc:
+        return [CheckResult("Motor inspection", "FAIL", str(exc))]
 
 
 def parse_battery_status_output(output: str) -> list[CheckResult]:
@@ -755,7 +731,15 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         action="store_true",
         help="run autonomous module configuration-specific checks",
     )
-    return parser.parse_args(argv)
+    parser.add_argument("-i", "--iface", default=CAN_IFACE, help="already configured CAN interface (1 Mbps)")
+    parser.add_argument("--motor-config", type=Path, default=DEFAULT_MOTOR_CONFIG,
+                        help="same new_rover_motors.yaml passed to the rover launch")
+    parser.add_argument("--timeout", type=float, default=0.3, help="per-query timeout in seconds (0, 10]")
+    parser.add_argument("--motors-only", action="store_true", help="skip cameras, GPS, battery and optional modules")
+    args = parser.parse_args(argv)
+    if not math.isfinite(args.timeout) or not 0 < args.timeout <= 10:
+        parser.error("--timeout must be in (0, 10] seconds")
+    return args
 
 
 def check_autonomous_module() -> list[CheckResult]:
@@ -765,15 +749,15 @@ def check_autonomous_module() -> list[CheckResult]:
     ]
 
 
-def check_manipulator_module(can_ready: bool) -> list[CheckResult]:
+def check_manipulator_module(can_ready: bool, iface: str) -> list[CheckResult]:
     results = [
         check_video_device(camera_name, Path("/dev") / camera_name)
         for camera_name in MANIPULATOR_CAMERAS
     ]
     if can_ready:
-        results.extend(check_ak_actuators(CAN_IFACE, AK_DURATION_SEC, AK_MOTOR_IDS))
+        results.extend(check_ak_actuators(iface, AK_DURATION_SEC, AK_MOTOR_IDS))
     else:
-        results.append(CheckResult("AK actuators", "FAIL", "skipped because CAN setup failed"))
+        results.append(CheckResult("AK actuators", "FAIL", "skipped because CAN interface check failed"))
     return results
 
 
@@ -800,15 +784,16 @@ def main(argv: list[str] | None = None) -> int:
     raw_args = sys.argv[1:] if argv is None else argv
     args = parse_args(raw_args)
 
-    if os.geteuid() != 0:
-        print("Re-running with sudo for CAN setup...")
-        os.execvp(
-            "sudo",
-            ["sudo", sys.executable, str(Path(__file__).resolve()), *raw_args],
-        )
-
     all_results: list[CheckResult] = []
-    can_setup_result = run_can0_setup(CAN_IFACE)
+    can_interface_result = check_can_interface(args.iface)
+    motor_results = [can_interface_result]
+    if can_interface_result.status != "FAIL":
+        motor_results.extend(check_motors(args.iface, args.motor_config, args.timeout))
+    all_results.extend(motor_results)
+    print(f"Motor configuration: {args.motor_config}")
+    print_results("CAN / GIM / RS06 (read-only)", motor_results)
+    if args.motors_only:
+        return print_summary(all_results)
 
     gps_results = check_gps()
     all_results.extend(gps_results)
@@ -829,17 +814,11 @@ def main(argv: list[str] | None = None) -> int:
     all_results.extend(realsense_results)
     print_results("RealSense", realsense_results)
 
-    can_results: list[CheckResult] = [can_setup_result]
-    if can_results[-1].status != "FAIL":
-        can_results.extend(check_can(CAN_IFACE, CAN_DURATION_SEC, NOFW_NODES))
-    all_results.extend(can_results)
-    print_results("CAN / NoFW", can_results)
-
     battery_results: list[CheckResult]
-    if can_setup_result.status == "FAIL":
-        battery_results = [CheckResult("Battery status", "FAIL", "skipped because CAN setup failed")]
+    if can_interface_result.status == "FAIL":
+        battery_results = [CheckResult("Battery status", "FAIL", "skipped because CAN interface check failed")]
     else:
-        battery_results = check_battery_status(CAN_IFACE, BATTERY_DURATION_SEC)
+        battery_results = check_battery_status(args.iface, BATTERY_DURATION_SEC)
     all_results.extend(battery_results)
     print_results("Battery", battery_results)
 
@@ -849,10 +828,14 @@ def main(argv: list[str] | None = None) -> int:
         print_results("Autonomous Module", autonomous_results)
 
     if args.manipulator_module:
-        manipulator_results = check_manipulator_module(can_setup_result.status != "FAIL")
+        manipulator_results = check_manipulator_module(can_interface_result.status != "FAIL", args.iface)
         all_results.extend(manipulator_results)
         print_results("Manipulator Module", manipulator_results)
 
+    return print_summary(all_results)
+
+
+def print_summary(all_results: list[CheckResult]) -> int:
     fail_count = sum(1 for result in all_results if result.status == "FAIL")
     warn_count = sum(1 for result in all_results if result.status == "WARN")
     ok_count = sum(1 for result in all_results if result.status == "OK")

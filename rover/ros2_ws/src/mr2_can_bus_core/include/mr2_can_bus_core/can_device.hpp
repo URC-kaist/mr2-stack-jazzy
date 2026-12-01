@@ -35,10 +35,11 @@ public:
   /**
    * Export state arrays (pointers) so the ros2_control SystemInterface can
    * wire them into the hardware state interfaces (e.g. position/velocity/effort)
-   * that controllers and broadcasters consume.
+   * that controllers and broadcasters consume. Temperature is in degrees C;
+   * devices without temperature feedback export nullptr for that pointer.
    */
   virtual void export_state(double *&position, double *&velocity,
-                            double *&effort) = 0;
+                            double *&effort, double *&temperature) = 0;
 
   /**
    * Export command array pointers (usually position commands).

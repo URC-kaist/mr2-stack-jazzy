@@ -1,139 +1,160 @@
 #!/usr/bin/env bash
 set -euo pipefail
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+exec python3 - "$script_dir" "$@" <<'PY'
+"""Measure GIM mounting zeros without changing the motor's native origin."""
+import argparse
+import copy
+import datetime
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import sys
+import tempfile
+import time
 
-usage() {
-  cat <<'EOF'
-Usage:
-  scripts/zero_steering.bash [options]
-
-Stores the current physical steering pose as output 0 deg for NoFW steering
-actuators. The script disarms each selected node, then sends output encoder
-zero capture.
-
-Options:
-  -i, --iface IFACE   CAN interface (default: can0)
-  -n, --node NODE     Steering node to zero: 1=FR, 2=BR, 3=FL, 4=BL.
-                      May be repeated. Default: all steering nodes.
-  --yes              Required to actually send frames.
-  --dry-run          Print frames without sending them.
-  -h, --help         Show this help.
-
-Examples:
-  scripts/zero_steering.bash --dry-run
-  scripts/zero_steering.bash --yes
-  scripts/zero_steering.bash --node 3 --yes
-  scripts/zero_steering.bash --iface can1 --yes
-EOF
-}
-
-need_cmd() {
-  command -v "$1" >/dev/null 2>&1 || {
-    echo "Missing command: $1" >&2
-    exit 1
-  }
-}
-
-iface="can0"
-dry_run=0
-confirmed=0
-nodes=()
-
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    -i|--iface)
-      [[ $# -ge 2 ]] || { echo "Missing value for $1" >&2; exit 2; }
-      iface="$2"
-      shift 2
-      ;;
-    -n|--node)
-      [[ $# -ge 2 ]] || { echo "Missing value for $1" >&2; exit 2; }
-      nodes+=("$2")
-      shift 2
-      ;;
-    --yes)
-      confirmed=1
-      shift
-      ;;
-    --dry-run)
-      dry_run=1
-      shift
-      ;;
-    -h|--help)
-      usage
-      exit 0
-      ;;
-    *)
-      echo "Unknown option: $1" >&2
-      usage >&2
-      exit 2
-      ;;
-  esac
-done
-
-if [[ ${#nodes[@]} -eq 0 ]]; then
-  nodes=(1 2 3 4)
-fi
-
-declare -A labels=(
-  [1]="S01 FR"
-  [2]="S02 BR"
-  [3]="S03 FL"
-  [4]="S04 BL"
+sys.path.insert(0, sys.argv.pop(1))
+from check_hardware_health import (
+    DEFAULT_MOTOR_CONFIG, MotorCAN, STEERING, check_can_interface,
+    load_motor_config, motor_number,
 )
 
-for node in "${nodes[@]}"; do
-  if [[ ! "$node" =~ ^[0-9]+$ ]] || (( node < 1 || node > 4 )); then
-    echo "Invalid steering node: $node (expected 1..4)" >&2
-    exit 2
-  fi
-done
 
-if (( dry_run == 0 )); then
-  need_cmd cansend
-  if (( confirmed == 0 )); then
-    echo "Refusing to zero steering without --yes." >&2
-    echo "This stores the current physical AS5600 angle as output 0 deg." >&2
-    exit 2
-  fi
-fi
+def replace_zeros(text, config, zeros):
+    """Change only zero_offset_rad scalars; preserve comments and other settings."""
+    import yaml
+    expected = copy.deepcopy(config)
+    for key, value in zeros.items():
+        section = re.compile(r"(^  " + re.escape(key) + r":[^\n]*\n)(.*?)(?=^\S|^  \S|\Z)", re.M | re.S)
+        matches = list(section.finditer(text))
+        if len(matches) != 1:
+            raise ValueError(f"{key}: expected one two-space-indented device block")
+        match = matches[0]
+        block = match.group(2)
+        pattern = re.compile(r"^(    zero_offset_rad:)[^#\n]*(#[^\n]*)?$", re.M)
+        replacement = lambda m: f"{m[1]} {value:.17g}" + (f"  {m[2]}" if m[2] else "")
+        block, count = pattern.subn(replacement, block)
+        if count != 1:
+            raise ValueError(f"{key}: expected exactly one zero_offset_rad scalar")
+        text = text[:match.start(2)] + block + text[match.end(2):]
+        expected["devices"][key]["zero_offset_rad"] = value
+    if yaml.safe_load(text) != expected:
+        raise ValueError("YAML verification failed: unrelated settings would change")
+    return text
 
-frame_id() {
-  local base="$1"
-  local node="$2"
-  printf '%03X' "$((base + node))"
-}
 
-send_frame() {
-  local node="$1"
-  local id="$2"
-  local data="$3"
-  local meaning="$4"
-  local frame="${id}#${data}"
+def write_config(path, original, updated):
+    if path.read_text() != original:
+        raise ValueError("Configuration changed during measurement; rerun before writing")
+    state = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state")))
+    backup_dir = state / "mr2/steering-zero"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S")
+    backup = backup_dir / f"{path.name}.{stamp}-{time.time_ns()}.bak"
+    shutil.copy2(path, backup)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, prefix=".steering-zero-", delete=False) as handle:
+            temporary = Path(handle.name)
+            os.fchmod(handle.fileno(), path.stat().st_mode & 0o777)
+            handle.write(updated)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if path.read_text() != original:
+            raise ValueError("Configuration changed before replacement; nothing written")
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    return backup
 
-  printf '%-7s node=%s %-6s %s\n' "${labels[$node]}" "$node" "$meaning" "$frame"
-  if (( dry_run == 0 )); then
-    cansend "$iface" "$frame"
-    sleep 0.05
-  fi
-}
 
-echo "CAN interface: $iface"
-echo "Selected steering nodes: ${nodes[*]}"
-echo
+def main():
+    parser = argparse.ArgumentParser(
+        prog="scripts/zero_steering.bash",
+        description="Read GIM straight-ahead mounting zeros; preview by default, write YAML with --yes.",
+        epilog="Stop ROS controllers, disable motors, and physically align the selected wheels straight ahead. "
+               "The script verifies disabled/fault-free/stationary feedback, not physical alignment. "
+               "It never disables a motor, clears faults, resets its native origin or saves motor NV settings. "
+               "Confirm zero reuse after a power cycle before driving.",
+    )
+    parser.add_argument("-i", "--iface", default="can0", help="already configured 1 Mbps interface")
+    parser.add_argument("-n", "--node", type=int, choices=tuple(STEERING), action="append",
+                        help="1=FR, 2=RR, 3=FL, 4=RL; repeat as needed, default all four")
+    parser.add_argument("--config", "--motor-config", type=Path, default=DEFAULT_MOTOR_CONFIG,
+                        help="source new_rover_motors.yaml to update")
+    parser.add_argument("--timeout", type=float, default=0.3, help="per-query timeout in seconds (0, 10]")
+    parser.add_argument("--yes", action="store_true", help="confirm straight alignment and write selected YAML zeros")
+    parser.add_argument("--dry-run", action="store_true", help="print the plan without opening CAN or changing files")
+    args = parser.parse_args()
+    if not math.isfinite(args.timeout) or not 0 < args.timeout <= 10:
+        parser.error("--timeout must be in (0, 10] seconds")
+    path = args.config.resolve()
+    original, config = load_motor_config(path)
+    nodes = list(dict.fromkeys(args.node or STEERING))
+    scales = {node: motor_number(config["devices"].get(STEERING[node], {}),
+                                 "position_counts_per_output_turn", positive=True) for node in nodes}
+    reductions = {node: motor_number(config["devices"][STEERING[node]],
+                                     "speed_feedback_reduction", positive=True) for node in nodes}
+    print(f"Configuration: {path}")
+    print("Mounting zero: A3 signed count * 2*pi / position_counts_per_output_turn")
+    if args.dry_run:
+        for node in nodes:
+            print(f"GIM {node} {STEERING[node]}: read AE/A3/A2; {scales[node]:g} count/output turn")
+        print("Dry run: no CAN traffic, no file changes. Actual counts are required for zero values.")
+        return 0
+    interface = check_can_interface(args.iface)
+    print(f"[{interface.status}] {interface.detail}")
+    if interface.status == "FAIL":
+        return 1
 
-echo "Disarming selected steering nodes..."
-for node in "${nodes[@]}"; do
-  send_frame "$node" "$(frame_id 0x230 "$node")" "00" "disarm"
-done
+    def stationary_status(bus, node):
+        status = bus.gim_read(node, 0xAE)
+        if status[6] != 0 or status[7] != 0:
+            raise ValueError(f"GIM {node}: requires disabled mode=0 and fault=0; got mode={status[6]}, fault=0x{status[7]:02X}")
+        speed = int.from_bytes(bus.gim_read(node, 0xA2)[1:5], "little", signed=True)
+        if abs(speed * math.tau / (6000 * reductions[node])) > 0.01:
+            raise ValueError(f"GIM {node}: motor is moving; no zero will be written")
 
-echo
-echo "Capturing current output encoder angle as 0 deg..."
-for node in "${nodes[@]}"; do
-  send_frame "$node" "$(frame_id 0x280 "$node")" "01" "zero"
-done
+    samples = {node: [] for node in nodes}
+    with MotorCAN(args.iface, args.timeout) as bus:
+        for _ in range(3):
+            for node in nodes:
+                stationary_status(bus, node)
+                count = int.from_bytes(bus.gim_read(node, 0xA3)[3:7], "little", signed=True)
+                samples[node].append(count)
+            time.sleep(0.1)
+        for node in nodes:
+            stationary_status(bus, node)
+            if max(samples[node]) - min(samples[node]) > 8:
+                raise ValueError(f"GIM {node}: unstable position {samples[node]}; no zero will be written")
 
-echo
-echo "Done. Verify runtime diagnostic frames 0x5F1..0x5F4:"
-echo "  trusted output calibration valid = 1"
-echo "  need calibration = 0"
-echo "  runtime fault = 0"
+    zeros = {}
+    for node in nodes:
+        key = STEERING[node]
+        zeros[key] = samples[node][-1] * math.tau / scales[node]
+        print(f"{key} (ID {node}): A3={samples[node]}, previous={config['devices'][key].get('zero_offset_rad')}")
+        print(f"  zero_offset_rad: {zeros[key]:.17g}")
+    updated = replace_zeros(original, config, zeros)
+    if not args.yes:
+        print("Preview only. After confirming the wheels are straight, rerun with --yes to update YAML.")
+        return 0
+    backup = write_config(path, original, updated)
+    print(f"Updated selected mounting zeros in {path}")
+    print(f"Previous YAML backup: {backup}")
+    print("Restart ROS with this exact configuration (avoid an older installed copy):")
+    print(f"  ros2 launch mr2_rover_description new_rover.launch.py motor_config:={path}")
+    return 0
+
+
+try:
+    raise SystemExit(main())
+except (OSError, ValueError, ImportError) as exc:
+    print(f"Zero measurement failed: {exc}", file=sys.stderr)
+    raise SystemExit(1)
+except KeyboardInterrupt:
+    print("Interrupted; motor settings were not changed.", file=sys.stderr)
+    raise SystemExit(130)
+PY

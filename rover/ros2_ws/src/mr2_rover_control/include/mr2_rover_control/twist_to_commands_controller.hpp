@@ -43,6 +43,7 @@ private:
   void missionStatusCb(
       const mr2_action_interface::msg::MissionStatus::SharedPtr msg);
   void publishZeros();
+  void applyThermalProtection(double dt);
   bool fillWheelStates(std::array<double, 4> &wheel_ang_vel,
                        std::array<double, 4> &steer_angle) const;
   void publishOdom(const std::array<double, 4> &wheel_ang_vel,
@@ -66,6 +67,12 @@ private:
   double rate_limit_vy_;
   double rate_limit_wz_;
   double steering_error_ratio_rad_;
+  bool thermal_protection_enabled_{false};
+  bool thermal_stop_active_{false}, thermal_derating_{false};
+  double drive_derate_start_c_{60.0}, drive_stop_c_{80.0};
+  double steering_derate_start_c_{55.0}, steering_stop_c_{65.0};
+  double thermal_max_steering_speed_{0.0};
+  std::array<double, 4> thermal_steering_targets_{};
   std::string odom_frame_id_;
   std::string base_frame_id_;
   std::array<bool, 4> odom_wheel_drive_enabled_;

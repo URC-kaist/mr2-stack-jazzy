@@ -395,7 +395,8 @@ public:
   }
 
   void export_state(double *&position, double *&velocity,
-                    double *&effort) override {
+                    double *&effort, double *&temperature) override {
+    temperature = nullptr;
     if (!std::isfinite(position_rad_)) {
       position_rad_ = 0.0;
     }

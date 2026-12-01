@@ -7,6 +7,13 @@
   <maintainer email="gmmyung@kaist.ac.kr">mr2</maintainer>
   <license>MIT</license>
 
+  <exec_depend>mr2_rover_description</exec_depend>
+  <exec_depend>mr2_rover_control</exec_depend>
+  <exec_depend>mr2_xbee_bridge</exec_depend>
+  <exec_depend>mr2_system_status</exec_depend>
+  <exec_depend>mr2_moveit</exec_depend>
+  <exec_depend>mr2_led</exec_depend>
+  <exec_depend>mr2_camera_turret</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>aruco_opencv</exec_depend>

@@ -1,11 +1,10 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
-  <xacro:macro name="swerve_module" params="prefix parent xyz direction">
+  <xacro:macro name="swerve_module" params="prefix parent xyz direction wheel_radius:=0.125">
 
     <!-- local constants -->
     <xacro:property name="steer_limit" value="3.14"/>
     <xacro:property name="wheel_limit" value="20.0"/>
-    <xacro:property name="wheel_radius" value="0.125"/>
     <xacro:property name="wheel_width" value="0.11"/>
 
     <!-- Steering link -->

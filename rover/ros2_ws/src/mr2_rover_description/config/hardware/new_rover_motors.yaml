@@ -1,0 +1,57 @@
+# CAN: 1 Mbps, set externally. Persistent motor settings are configured separately.
+# Null steering zeros are unmeasured mounting offsets.
+# GIM: DA absolute position mode. Activation writes and reads back volatile D0/D1.
+# Acceleration/deceleration are applied by the motor firmware; ROS sends positions.
+# Shared conversions are adopted from FR measurements for motors purchased together.
+# Conversion scales are shared; mounting zero offsets are specific to this rover.
+# RS06 encoding half-range and native position wrap period are independent.
+# Native current, speed and thermal protections are configured separately on the motors.
+geometry:
+  wheel_base: 0.9603659
+  track_width: 0.8095446
+  wheel_radius: 0.166956
+devices:
+  steering_fr:
+    profile_acceleration_deg_s2: 180.0
+    profile_deceleration_deg_s2: 180.0
+    position_counts_per_output_turn: 16384
+    speed_feedback_reduction: 1.0
+    zero_offset_rad: -2.3581119661772019
+  drive_fr:
+    feedback_position_half_range_rad: 12.57
+    feedback_velocity_half_range_rad_s: 50.0
+    feedback_torque_half_range_nm: 36.0  # User-selected provisional value; not measured.
+    feedback_position_wrap_period_rad: 25.132741228718345  # 8*pi, independently observed.
+  steering_rr:
+    profile_acceleration_deg_s2: 180.0
+    profile_deceleration_deg_s2: 180.0
+    position_counts_per_output_turn: 16384
+    speed_feedback_reduction: 1.0
+    zero_offset_rad: -1.1723448171416013
+  drive_rr:
+    feedback_position_half_range_rad: 12.57
+    feedback_velocity_half_range_rad_s: 50.0
+    feedback_torque_half_range_nm: 36.0
+    feedback_position_wrap_period_rad: 25.132741228718345
+  steering_fl:
+    profile_acceleration_deg_s2: 180.0
+    profile_deceleration_deg_s2: 180.0
+    position_counts_per_output_turn: 16384
+    speed_feedback_reduction: 1.0
+    zero_offset_rad: -2.2300245703887507
+  drive_fl:
+    feedback_position_half_range_rad: 12.57
+    feedback_velocity_half_range_rad_s: 50.0
+    feedback_torque_half_range_nm: 36.0
+    feedback_position_wrap_period_rad: 25.132741228718345
+  steering_rl:
+    profile_acceleration_deg_s2: 180.0
+    profile_deceleration_deg_s2: 180.0
+    position_counts_per_output_turn: 16384
+    speed_feedback_reduction: 1.0
+    zero_offset_rad: -0.62241270468459886
+  drive_rl:
+    feedback_position_half_range_rad: 12.57
+    feedback_velocity_half_range_rad_s: 50.0
+    feedback_torque_half_range_nm: 36.0
+    feedback_position_wrap_period_rad: 25.132741228718345
