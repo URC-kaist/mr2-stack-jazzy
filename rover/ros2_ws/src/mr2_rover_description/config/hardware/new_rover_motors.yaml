@@ -3,7 +3,7 @@
 # GIM: DA absolute position mode. Activation writes and reads back volatile D0/D1.
 # Acceleration/deceleration are applied by the motor firmware; ROS sends positions.
 # Shared conversions are adopted from FR measurements for motors purchased together.
-# Other motors have not been individually measured; mounting zeros remain unset.
+# Conversion scales are shared; mounting zero offsets are specific to this rover.
 # RS06 encoding half-range and native position wrap period are independent.
 # Native current, speed and thermal protections are configured separately on the motors.
 geometry:
@@ -16,7 +16,7 @@ devices:
     profile_deceleration_deg_s2: 180.0
     position_counts_per_output_turn: 16384
     speed_feedback_reduction: 1.0
-    zero_offset_rad: null
+    zero_offset_rad: -2.3581119661772019
   drive_fr:
     feedback_position_half_range_rad: 12.57
     feedback_velocity_half_range_rad_s: 50.0
@@ -27,7 +27,7 @@ devices:
     profile_deceleration_deg_s2: 180.0
     position_counts_per_output_turn: 16384
     speed_feedback_reduction: 1.0
-    zero_offset_rad: null
+    zero_offset_rad: -1.1723448171416013
   drive_rr:
     feedback_position_half_range_rad: 12.57
     feedback_velocity_half_range_rad_s: 50.0
@@ -38,7 +38,7 @@ devices:
     profile_deceleration_deg_s2: 180.0
     position_counts_per_output_turn: 16384
     speed_feedback_reduction: 1.0
-    zero_offset_rad: null
+    zero_offset_rad: -2.2300245703887507
   drive_fl:
     feedback_position_half_range_rad: 12.57
     feedback_velocity_half_range_rad_s: 50.0
@@ -49,7 +49,7 @@ devices:
     profile_deceleration_deg_s2: 180.0
     position_counts_per_output_turn: 16384
     speed_feedback_reduction: 1.0
-    zero_offset_rad: null
+    zero_offset_rad: -0.62241270468459886
   drive_rl:
     feedback_position_half_range_rad: 12.57
     feedback_velocity_half_range_rad_s: 50.0
