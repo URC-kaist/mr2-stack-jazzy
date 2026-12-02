@@ -99,11 +99,24 @@ Generated environment files:
 
 Source env.bash for system ROS builds and Node work. Use the generated
 perception-python wrapper to run perception Python entrypoints; on rover this
-also applies the required system SDK library selection. Activating a venv does not rewrite existing ROS executables'
-shebangs. env.bash deactivates an active Python venv and clears old ROS workspace
-paths; source a freshly built Jazzy application workspace afterwards when needed.
-Wiring the migrated launch/service to this interpreter is still
-required. This installer does not silently edit rover application launch files.
+also applies the required system SDK library selection. Activating a venv does
+not rewrite existing ROS executables' shebangs. env.bash deactivates an active
+Python venv and clears old ROS workspace paths; source a freshly built Jazzy
+application workspace afterwards when needed. perception.bash bootstraps ROS in
+a fresh shell, preserves an already sourced Jazzy application workspace, and
+refuses a different ROS distribution.
+
+The generated environments export MR2_PERCEPTION_PYTHON with the wrapper path.
+rover.launch.py uses that wrapper as the YOLO node's execution prefix, including
+when rover_real or rover_direct includes it. Other nodes retain system Python.
+When the variable is absent, launch prefers rover on aarch64, otherwise dev,
+under MR2_ENV_PREFIX or the existing ~/.local/share/mr2 and
+~/.local/share/mr2-jazzy prefixes; aarch64 dev PCs can use their dev wrapper.
+Source the generated environment first to select another prefix/profile, or
+set MR2_PERCEPTION_PYTHON explicitly.
+If multiple installations remain on a machine, select the intended installation
+explicitly with MR2_ENV_PREFIX or MR2_PERCEPTION_PYTHON in the repository's local
+.env file. These machine-specific paths are not committed.
 
 Acceptance checks:
   - platform, apt package ownership, selected Python interpreter and versions;

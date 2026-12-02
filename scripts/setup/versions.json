@@ -511,6 +511,7 @@
       "ros-jazzy-geometry-msgs"
     ],
     "perception": [
+      "ros-jazzy-image-geometry",
       "python3-scipy",
       "python3-matplotlib",
       "python3-pil",

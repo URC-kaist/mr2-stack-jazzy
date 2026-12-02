@@ -1,5 +1,25 @@
 import os
 from pathlib import Path
+import platform
+import shlex
+
+
+def perception_python_prefix():
+    """Select setup's perception wrapper without changing other ROS nodes."""
+    configured = os.environ.get("MR2_PERCEPTION_PYTHON")
+    if configured:
+        return shlex.quote(os.path.expanduser(configured))
+
+    profiles = ("rover", "dev") if platform.machine() == "aarch64" else ("dev",)
+    explicit_prefix = os.environ.get("MR2_ENV_PREFIX")
+    prefixes = (
+        [Path(explicit_prefix).expanduser()] if explicit_prefix else
+        [Path.home() / ".local/share/mr2", Path.home() / ".local/share/mr2-jazzy"]
+    )
+    candidates = [prefix / "state" / profile / "perception-python"
+                  for profile in profiles for prefix in prefixes]
+    selected = next((path for path in candidates if path.is_file()), candidates[0])
+    return shlex.quote(str(selected))
 
 
 def _iter_candidate_dirs():

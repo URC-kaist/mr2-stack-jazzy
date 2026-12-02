@@ -14,7 +14,7 @@ from launch.substitutions import (
 )
 from launch_ros.actions import Node, SetParameter
 from launch_ros.substitutions import FindPackageShare
-from mr2_launch.env import load_mr2_env
+from mr2_launch.env import load_mr2_env, perception_python_prefix
 
 
 def generate_launch_description():
@@ -358,6 +358,7 @@ def generate_launch_description():
     yolo_detector = Node(
         package="mr2_yolo_perception",
         executable="yolo_rgbd_detector",
+        prefix=perception_python_prefix(),
         name="yolo_detector",
         output="screen",
         condition=IfCondition(LaunchConfiguration("enable_autonomous_module")),
