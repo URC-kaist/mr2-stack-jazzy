@@ -1,33 +1,77 @@
 import os
+import tempfile
 
+import xacro
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
     IncludeLaunchDescription,
+    LogInfo,
+    OpaqueFunction,
+    RegisterEventHandler,
     SetEnvironmentVariable,
     TimerAction,
 )
 from launch.conditions import IfCondition
+from launch.event_handlers import OnShutdown
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import (
-    Command,
     LaunchConfiguration,
     PathJoinSubstitution,
     TextSubstitution,
     PythonExpression,
 )
 from launch_ros.actions import Node
+from launch_ros.descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 
+from mr2_rover_description.gazebo_model import write_gazebo_model
 from mr2_rover_description.launch_common import (
     controller_spawners,
     declare_can_iface,
     declare_controller_config,
-    robot_description_from_xacro,
     robot_state_publisher_node,
 )
+
+
+def _spawn_rover(context, xacro_file, mappings, use_sim_time):
+    """Use one URDF for ROS and derive a DART-compatible SDF for Gazebo."""
+    resolved = {name: value.perform(context) for name, value in mappings.items()}
+    urdf_xml = xacro.process_file(
+        xacro_file.perform(context), mappings=resolved,
+    ).toxml()
+    temporary_model = tempfile.TemporaryDirectory(prefix="mr2-gazebo-")
+    try:
+        sdf_path = write_gazebo_model(urdf_xml, temporary_model.name)
+        rsp = robot_state_publisher_node(
+            {"robot_description": ParameterValue(urdf_xml, value_type=str)},
+            use_sim_time,
+        )
+        spawn = TimerAction(
+            period=2.0,
+            actions=[Node(
+                package="ros_gz_sim",
+                executable="create",
+                arguments=["-file", str(sdf_path), "-name", "rover", "-z", "0.3"],
+            )],
+        )
+    except Exception:
+        temporary_model.cleanup()
+        raise
+
+    def cleanup(_context):
+        temporary_model.cleanup()
+
+    return [
+        RegisterEventHandler(OnShutdown(on_shutdown=[
+            OpaqueFunction(function=cleanup),
+        ])),
+        LogInfo(msg="Gazebo model (ROS rocker mimic retained): " + str(sdf_path)),
+        rsp,
+        spawn,
+    ]
 
 
 def generate_launch_description():
@@ -67,16 +111,13 @@ def generate_launch_description():
         description="YAML file with controller manager configuration",
     )
 
-    robot_description = robot_description_from_xacro(
-        xacro_file,
-        {
-            "ros2_control_mode": TextSubstitution(text="gazebo"),
-            "can_iface": can_iface,
-            "ros2_control_config": controller_config,
-            "enable_manipulator_module": enable_manipulator_module,
-            "enable_autonomous_module": enable_autonomous_module,
-        },
-    )
+    xacro_mappings = {
+        "ros2_control_mode": TextSubstitution(text="gazebo"),
+        "can_iface": can_iface,
+        "ros2_control_config": controller_config,
+        "enable_manipulator_module": enable_manipulator_module,
+        "enable_autonomous_module": enable_autonomous_module,
+    }
 
     headless = LaunchConfiguration("headless")
     headless_arg = DeclareLaunchArgument(
@@ -102,11 +143,18 @@ def generate_launch_description():
                 [FindPackageShare("ros_gz_sim"), "launch", "gz_sim.launch.py"]
             )
         ),
-        launch_arguments={"gz_args": gz_args}.items(),
+        launch_arguments={"gz_args": gz_args, "gz_version": "8"}.items(),
     )
 
-    # ───── robot_state_publisher & ros2_control_node ────────────────────
-    rsp = robot_state_publisher_node(robot_description, use_sim_time)
+    # ros2_control receives the original robot_description, including mimic.
+    rover_model = OpaqueFunction(
+        function=_spawn_rover,
+        kwargs={
+            "xacro_file": xacro_file,
+            "mappings": xacro_mappings,
+            "use_sim_time": use_sim_time,
+        },
+    )
 
     battery_emulator_1 = Node(
         package="mr2_battery_monitor",
@@ -135,18 +183,6 @@ def generate_launch_description():
         ],
     )
 
-    # ───── spawn the robot into Gazebo ───────────────────────────────────
-    spawn = TimerAction(
-        period=2.0,
-        actions=[
-            Node(
-                package="ros_gz_sim",
-                executable="create",
-                arguments=["-topic", "robot_description", "-name", "rover", "-z", "0.3"],
-            )
-        ],
-    )
-
     bridge_config_path = os.path.join(
         get_package_share_directory("mr2_rover_description"),
         "config",
@@ -159,16 +195,11 @@ def generate_launch_description():
         for topic in bridge_topics
     ]
 
-    # Make Gazebo/Ignition able to resolve package assets (meshes/textures/etc.)
+    # Let Gazebo Harmonic resolve package assets (meshes/textures/etc.).
     existing_gz_path = os.environ.get("GZ_SIM_RESOURCE_PATH", "")
     gz_resource_path = (
         f"{existing_gz_path}:{desc_share_dir}" if existing_gz_path else desc_share_dir
     )
-    existing_ign_path = os.environ.get("IGN_GAZEBO_RESOURCE_PATH", "")
-    ign_resource_path = (
-        f"{existing_ign_path}:{desc_share_dir}" if existing_ign_path else desc_share_dir
-    )
-
     gz_bridge = Node(
         package="ros_gz_bridge",
         executable="parameter_bridge",
@@ -214,12 +245,10 @@ def generate_launch_description():
             can_iface_arg,
             controller_config_arg,
             SetEnvironmentVariable("GZ_SIM_RESOURCE_PATH", gz_resource_path),
-            SetEnvironmentVariable("IGN_GAZEBO_RESOURCE_PATH", ign_resource_path),
             gz_sim,
-            rsp,
+            rover_model,
             battery_emulator_1,
             battery_emulator_2,
-            spawn,
             *spawners,
             manipulator_spawner,
             gz_bridge,
