@@ -106,7 +106,7 @@ def generate_launch_description():
 
     controller_config, controller_config_arg = declare_controller_config(
         default_value=PathJoinSubstitution(
-            [desc_pkg, "config", "controllers", "rover_controllers.yaml"]
+            [desc_pkg, "config", "controllers", "rover_sim_controllers.yaml"]
         ),
         description="YAML file with controller manager configuration",
     )

@@ -63,6 +63,7 @@ private:
   double max_steer_;
   double timeout_;
   double odom_publish_rate_;
+  bool odom_use_vector_fit_{false};
   double rate_limit_vx_;
   double rate_limit_vy_;
   double rate_limit_wz_;

@@ -18,6 +18,7 @@ controller_interface::CallbackReturn TwistToCommandsController::on_init() {
   auto_declare<double>("max_steer", 2.35619); // +/- 135 degrees
   auto_declare<double>("twist_timeout", 0.5);
   auto_declare<double>("odom_publish_rate_hz", 30.0);
+  auto_declare<bool>("odom_use_vector_fit", false);
   auto_declare<double>("rate_limit_linear_x", 1.5); // m/s^2
   auto_declare<double>("rate_limit_linear_y", 1.5); // m/s^2
   auto_declare<double>("rate_limit_angular_z",
@@ -97,6 +98,7 @@ TwistToCommandsController::on_configure(const rclcpp_lifecycle::State &) {
   max_wheel_linear_speed_ = std::max(0.0, max_wheel_linear_speed_);
   max_steer_ = get_node()->get_parameter("max_steer").as_double();
   timeout_ = get_node()->get_parameter("twist_timeout").as_double();
+  odom_use_vector_fit_ = get_node()->get_parameter("odom_use_vector_fit").as_bool();
   odom_publish_rate_ =
       get_node()->get_parameter("odom_publish_rate_hz").as_double();
   rate_limit_vx_ = get_node()->get_parameter("rate_limit_linear_x").as_double();
@@ -385,6 +387,7 @@ void TwistToCommandsController::publishOdom(
   double vx_sum = 0.0;
   double vy_sum = 0.0;
   size_t lin_count = 0;
+  double x_sum = 0.0, y_sum = 0.0;
 
   for (size_t i = 0; i < 4; ++i) {
     if (!odom_wheel_drive_enabled_[i] || !odom_wheel_steer_enabled_[i]) {
@@ -396,14 +399,18 @@ void TwistToCommandsController::publishOdom(
     const double v = wheel_ang_vel[i] * wheel_radius_;
     vx_sum += v * c;
     vy_sum += v * s;
+    x_sum += wheel_pos[i][0];
+    y_sum += wheel_pos[i][1];
     ++lin_count;
   }
 
-  const double vx = lin_count ? vx_sum / static_cast<double>(lin_count) : 0.0;
-  const double vy = lin_count ? vy_sum / static_cast<double>(lin_count) : 0.0;
+  double vx = lin_count ? vx_sum / static_cast<double>(lin_count) : 0.0;
+  double vy = lin_count ? vy_sum / static_cast<double>(lin_count) : 0.0;
 
+  const double cx = lin_count ? x_sum / lin_count : 0.0;
+  const double cy = lin_count ? y_sum / lin_count : 0.0;
   double wz_sum = 0.0;
-  size_t wz_count = 0;
+  double weight = 0.0;
   for (size_t i = 0; i < 4; ++i) {
     if (!odom_wheel_drive_enabled_[i] || !odom_wheel_steer_enabled_[i]) {
       continue;
@@ -412,15 +419,29 @@ void TwistToCommandsController::publishOdom(
     const double c = std::cos(theta);
     const double s = std::sin(theta);
     const double v = wheel_ang_vel[i] * wheel_radius_;
+    if (odom_use_vector_fit_) {
+      // Fit v_i = v_base + wz * (-y_i, x_i) about the enabled centroid.
+      // A wheel pointing radially has zero projected lever, but still
+      // contributes a finite vector residual to the joint fit.
+      const double dx = wheel_pos[i][0] - cx;
+      const double dy = wheel_pos[i][1] - cy;
+      wz_sum += dx * (v * s - vy) - dy * (v * c - vx);
+      weight += dx * dx + dy * dy;
+      continue;
+    }
     const double lever = -c * wheel_pos[i][1] + s * wheel_pos[i][0];
     if (std::abs(lever) < 1e-4) {
       continue; // avoid divide-by-near-zero when lever arm vanishes
     }
     const double wz_i = (v - c * vx - s * vy) / lever;
     wz_sum += wz_i;
-    ++wz_count;
+    weight += 1.0;
   }
-  const double wz = wz_count ? wz_sum / static_cast<double>(wz_count) : 0.0;
+  const double wz = weight > 1e-12 ? wz_sum / weight : 0.0;
+  if (odom_use_vector_fit_) {
+    vx += wz * cy;
+    vy -= wz * cx;
+  }
 
   nav_msgs::msg::Odometry odom;
   odom.header.stamp = stamp;

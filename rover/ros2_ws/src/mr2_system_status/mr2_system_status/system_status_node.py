@@ -1,9 +1,13 @@
+import signal
 import time
+from contextlib import ExitStack
 from typing import Any, Dict, Iterable, Tuple
 
 import psutil
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
+from rclpy.signals import SignalHandlerOptions
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 
 
@@ -122,16 +126,28 @@ class SystemStatusNode(Node):
 
 
 def main(args=None) -> None:
-    rclpy.init(args=args)
-    node = SystemStatusNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        if rclpy.ok():
-            rclpy.shutdown()
+    # Finish the current callback before destroying its ROS context. Raising
+    # KeyboardInterrupt inside Task.__init__ can leave a partial Future.
+    stopping = False
+
+    def request_stop(_signum, _frame):
+        nonlocal stopping
+        stopping = True
+
+    with ExitStack() as cleanup:
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            previous = signal.signal(sig, request_stop)
+            cleanup.callback(signal.signal, sig, previous)
+
+        rclpy.init(args=args, signal_handler_options=SignalHandlerOptions.NO)
+        cleanup.callback(rclpy.try_shutdown)
+        node = SystemStatusNode()
+        cleanup.callback(node.destroy_node)
+        try:
+            while rclpy.ok() and not stopping:
+                rclpy.spin_once(node, timeout_sec=0.1)
+        except ExternalShutdownException:
+            pass
 
 
 if __name__ == "__main__":

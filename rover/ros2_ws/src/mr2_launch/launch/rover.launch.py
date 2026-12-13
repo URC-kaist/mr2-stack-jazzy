@@ -65,10 +65,14 @@ def generate_launch_description():
                 FindPackageShare("mr2_rover_description"),
                 "config",
                 "controllers",
-                "rover_controllers.yaml",
+                IfElseSubstitution(
+                    EqualsSubstitution(LaunchConfiguration("mode"), "sim"),
+                    if_value="rover_sim_controllers.yaml",
+                    else_value="rover_controllers.yaml",
+                ),
             ]
         ),
-        description="Controller manager YAML shared by sim and hardware",
+        description="Controller parameter file for the selected mode",
     )
     controller_spawn_delay_arg = DeclareLaunchArgument(
         "controller_spawn_delay",
@@ -436,6 +440,9 @@ def generate_launch_description():
             {"device": LaunchConfiguration("xbee_sim_device")},
             {"heartbeat_timeout_ms": 500},
             {"log_frames": False},
+            # A lost heartbeat must not replay a decaying nonzero target.
+            # The rover controller still enforces the deceleration limits.
+            {"reset_drive_on_timeout": True},
             {"cmd_vel_topic": "/base/cmd_vel"},
             {"smooth_arm_joint_commands": True},
             {"arm_joint_accel_limit_rad_s2": 3.0},

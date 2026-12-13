@@ -6,7 +6,7 @@
   <xacro:property name="motor_data" value="${xacro.load_yaml('$(arg motor_config)') if new_motors else dict()}"/>
   <xacro:arg name="can_iface" default="can0"/>
   <xacro:arg name="ros2_control_mode" default="gazebo"/>
-  <xacro:arg name="ros2_control_config" default="$(find mr2_rover_description)/config/controllers/rover_controllers.yaml"/>
+  <xacro:arg name="ros2_control_config" default="$(find mr2_rover_description)/config/controllers/rover_sim_controllers.yaml"/>
   <xacro:arg name="enable_manipulator_module" default="true"/>
   <xacro:arg name="enable_autonomous_module" default="true"/>
   <xacro:property name="ros2_control_mode_value" value="$(arg ros2_control_mode)"/>
