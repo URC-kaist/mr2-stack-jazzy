@@ -8,6 +8,8 @@ from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import (
     EnvironmentVariable,
+    EqualsSubstitution,
+    IfElseSubstitution,
     LaunchConfiguration,
     PathJoinSubstitution,
     PythonExpression,
@@ -322,10 +324,19 @@ def generate_launch_description():
         ],
     )
 
+    # On Jazzy the tracker component can unload OpenCV/TBB while TBB workers
+    # are still exiting. Keep the system TBB loaded for this simulation node.
+    inherited_preload = EnvironmentVariable("LD_PRELOAD", default_value="")
+    aruco_preload = IfElseSubstitution(
+        EqualsSubstitution(LaunchConfiguration("mode"), "sim"),
+        if_value=[inherited_preload, " libtbb.so.12"],
+        else_value=inherited_preload,
+    )
     aruco_tracker = Node(
         package="aruco_opencv",
         executable="aruco_tracker_autostart",
         name="aruco_tracker",
+        additional_env={"LD_PRELOAD": aruco_preload},
         output="screen",
         condition=IfCondition(LaunchConfiguration("enable_aruco")),
         parameters=[
