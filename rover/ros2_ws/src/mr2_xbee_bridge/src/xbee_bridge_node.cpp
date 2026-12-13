@@ -65,8 +65,6 @@ class XbeeBridgeNode : public rclcpp::Node {
             declare_parameter<double>("smoothing_initial_dt_s", 0.05)),
         smooth_drive_commands_(
             declare_parameter<bool>("smooth_drive_commands", true)),
-        reset_drive_on_timeout_(
-            declare_parameter<bool>("reset_drive_on_timeout", false)),
         drive_linear_accel_limit_m_s2_(declare_parameter<double>(
             "drive_linear_accel_limit_m_s2", 0.5)),
         drive_angular_accel_limit_rad_s2_(declare_parameter<double>(
@@ -432,7 +430,7 @@ class XbeeBridgeNode : public rclcpp::Node {
     }
   }
 
-  void handle_cmd_drive_(const CmdDrive &cmd, bool timed_out = false) {
+  void handle_cmd_drive_(const CmdDrive &cmd) {
     std::lock_guard<std::mutex> lock(command_smoothing_mutex_);
     const auto now_time = now();
     std::array<double, 3> target{
@@ -440,7 +438,7 @@ class XbeeBridgeNode : public rclcpp::Node {
         static_cast<double>(cmd.linear_y_m_s),
         static_cast<double>(cmd.angular_z_rad_s)};
     std::array<double, 3> output = target;
-    if (smooth_drive_commands_ && !(timed_out && reset_drive_on_timeout_)) {
+    if (smooth_drive_commands_) {
       const double dt = smoothing_dt_(last_drive_command_time_, now_time);
       output[0] = slew_(last_drive_command_[0], target[0],
                         drive_linear_accel_limit_m_s2_, dt);
@@ -665,7 +663,7 @@ class XbeeBridgeNode : public rclcpp::Node {
     }
 
     CmdDrive zero_drive;
-    handle_cmd_drive_(zero_drive, true);
+    handle_cmd_drive_(zero_drive);
 
     CmdArmTwist zero_arm;
     handle_cmd_arm_(zero_arm);
@@ -856,7 +854,6 @@ class XbeeBridgeNode : public rclcpp::Node {
   double nav_tx_rate_hz_;
   double smoothing_initial_dt_s_;
   bool smooth_drive_commands_;
-  bool reset_drive_on_timeout_;
   double drive_linear_accel_limit_m_s2_;
   double drive_angular_accel_limit_rad_s2_;
   bool smooth_arm_twist_commands_;
