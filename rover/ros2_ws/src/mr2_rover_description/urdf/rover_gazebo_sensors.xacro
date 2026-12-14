@@ -41,18 +41,7 @@
         <gz_frame_id>rgbd_camera</gz_frame_id>
         <camera>
           <horizontal_fov>1.5184</horizontal_fov>
-          <lens>
-            <intrinsics>
-              <!-- fx = fy = width / ( 2 * tan (hfov / 2 ) ) -->
-              <fx>277.12735</fx>
-              <fy>277.12735</fy>
-              <!-- cx = ( width + 1 ) / 2 -->
-              <cx>160.5</cx>
-              <!-- cy = ( height + 1 ) / 2 -->
-              <cy>120.5</cy>
-              <s>0</s>
-            </intrinsics>
-          </lens>
+          <!-- Derive the projection from horizontal_fov and image size. -->
           <distortion>
             <k1>0.0</k1>
             <k2>0.0</k2>
@@ -96,18 +85,7 @@
           <gz_frame_id>front_camera_optical_frame</gz_frame_id>
           <camera>
             <horizontal_fov>1.5184</horizontal_fov>
-            <lens>
-              <intrinsics>
-                <!-- fx = fy = width / ( 2 * tan (hfov / 2 ) ) -->
-                <fx>277.12735</fx>
-                <fy>277.12735</fy>
-                <!-- cx = ( width + 1 ) / 2 -->
-                <cx>160.5</cx>
-                <!-- cy = ( height + 1 ) / 2 -->
-                <cy>120.5</cy>
-                <s>0</s>
-              </intrinsics>
-            </lens>
+            <!-- Derive the projection from horizontal_fov and image size. -->
             <distortion>
               <k1>0.0</k1>
               <k2>0.0</k2>
