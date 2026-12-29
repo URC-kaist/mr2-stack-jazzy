@@ -174,7 +174,9 @@ ros2 topic hz /mission_status
 
 Notes:
 - Missions execute in the order listed in `missions: [...]` (Mission Master does not loop the list).
-- `mission_id` identifies missions in status/debug output. `MissionControl.mission_id` is reserved for compatibility and is currently ignored by Mission Master.
+- `mission_id` identifies missions in status/debug output. In `MissionControl`, `0` means the current mission; Pause and Resume for any other mission are ignored, and Abort always applies.
+- A list sent while paused, or after an abort, waits in PAUSED until Resume. Any other list starts at once.
+- A `COVER_VISION` mission with a `detection_method` fails if it covers the area without finding anything.
 - `target_radius` is only used by `COVER_VISION` missions; set it to `0` for `GNSS_ONLY`.
 - `waypoint_count: 1` marks a mission as a via point and skips the arrival delay after success; use `0` otherwise.
 - `object_type` is used by `COVER_VISION` + `YOLO` (class id). For `GNSS_ONLY` or `ARUCO`, set to `0`.
