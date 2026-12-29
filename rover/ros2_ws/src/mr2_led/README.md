@@ -54,11 +54,9 @@ Mapping:
 | Condition                                  | LED mode    |
 |--------------------------------------------|-------------|
 | No `/mission_status` (timeout)             | MANUAL      |
-| `state` = IDLE (0)                         | MANUAL      |
-| `state` = RUNNING (1)                      | AUTONOMOUS  |
-| `state` = PAUSED (2)                       | MANUAL      |
 | `arrival` = true                           | SUCCESS     |
-| `state` = COMPLETED (3)                    | SUCCESS     |
+| `state` = RUNNING (1)                      | AUTONOMOUS  |
+| Any other state                            | MANUAL      |
 
 Parameters:
 - `mission_status_topic` (string, default: `/mission_status`)

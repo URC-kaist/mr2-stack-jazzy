@@ -666,7 +666,11 @@ private:
             fail(goal_handle, mr2_rover_auto::kResultNavAborted);
             return;
           }
-          // Coverage completed without detection => SUCCESS per mission policy.
+          if (detection_enabled) {
+            fail(goal_handle, mr2_rover_auto::kResultNotFound);
+            return;
+          }
+          // No detector requested: covering the area was the mission.
           result->mission_result = 1;
           result->waypoints_completed = static_cast<int32_t>(poses.size());
           goal_handle->succeed(result);
