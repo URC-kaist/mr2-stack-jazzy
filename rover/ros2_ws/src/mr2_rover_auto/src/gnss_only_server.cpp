@@ -18,6 +18,7 @@
 
 #include "mr2_action_interface/action/gnss_only.hpp"
 #include "mr2_rover_auto/gps_to_map.hpp"
+#include "mr2_rover_auto/nav2_goal.hpp"
 
 using namespace std::chrono_literals;
 
@@ -96,99 +97,74 @@ private:
 
     // 2) Ensure Nav2 action server is available
     if (!nav_action_client_->wait_for_action_server(5s)) {
-      RCLCPP_ERROR(get_logger(), "Nav2 NavigateToPose action server not available.");
-      result->navigation_result = 0;
-      goal_handle->abort(result);
+      fail(goal_handle, mr2_rover_auto::kResultNavLost);
       return;
     }
 
-    // 3) Send goal to Nav2 with feedback + result callbacks
-    auto send_goal_opts = rclcpp_action::Client<NavToPose>::SendGoalOptions();
-
-    send_goal_opts.goal_response_callback =
-      [this](NavGoalHandle::SharedPtr goal_handle)
-      {
-        if (!goal_handle) {
-          RCLCPP_ERROR(this->get_logger(), "Nav2 NavigateToPose goal was rejected.");
-        } else {
-          RCLCPP_INFO(this->get_logger(), "Nav2 NavigateToPose goal accepted.");
-        }
-      };
-
-    send_goal_opts.feedback_callback =
-      [this, goal_handle](NavGoalHandle::SharedPtr /*unused*/,
-                          const std::shared_ptr<const NavToPose::Feedback> & fb)
-      {
-        // Stream BT running status outward.
-        auto out = std::make_shared<GnssOnly::Feedback>();
-        out->bt_status = 1; // RUNNING
-
-        // (Optional) You could inspect fb->distance_remaining, fb->current_pose, etc.
-        // and add your own logging/telemetry here.
-        RCLCPP_DEBUG(this->get_logger(),
-                     "Nav2 feedback: dist_remaining=%.2f, recoveries=%u, nav_time=%.2f",
-                     fb->distance_remaining,
-                     fb->number_of_recoveries,
-                     fb->navigation_time.sec + fb->navigation_time.nanosec * 1e-9);
-
-        goal_handle->publish_feedback(out);
-      };
-
-    send_goal_opts.result_callback =
-      [this, goal_handle](const NavGoalHandle::WrappedResult & nav_result)
-      {
-        auto res = std::make_shared<GnssOnly::Result>();
-
-        switch (nav_result.code) {
-          case rclcpp_action::ResultCode::SUCCEEDED:
-            RCLCPP_INFO(this->get_logger(), "Nav2 NavigateToPose succeeded.");
-            res->navigation_result = 1; // SUCCESS
-            goal_handle->succeed(res);
-            break;
-
-          case rclcpp_action::ResultCode::ABORTED:
-            RCLCPP_WARN(this->get_logger(), "Nav2 NavigateToPose aborted.");
-            res->navigation_result = 0;
-            goal_handle->abort(res);
-            break;
-
-          case rclcpp_action::ResultCode::CANCELED:
-            RCLCPP_WARN(this->get_logger(), "Nav2 NavigateToPose canceled.");
-            res->navigation_result = 0;
-            goal_handle->canceled(res);
-            break;
-
-          default:
-            RCLCPP_ERROR(this->get_logger(), "Nav2 NavigateToPose unknown result code.");
-            res->navigation_result = 0;
-            goal_handle->abort(res);
-            break;
-        }
-      };
-
-    // Publish initial feedback to indicate BT is starting
+    // 3) Send the goal. From here this thread alone ends our goal, with what Nav2 reported.
     feedback->bt_status = 1; // RUNNING
     goal_handle->publish_feedback(feedback);
 
-    // 4) Handle cancellation requests from *our* action while Nav2 is running
-    //    We send the goal, then wait on the future in this thread.
-    auto future_handle = nav_action_client_->async_send_goal(nav_goal, send_goal_opts);
-
-    // Poll for cancel from our action server
-    // (You can refine with condition variables or events; this is a simple loop.)
-    while (rclcpp::ok()) {
-      if (goal_handle->is_canceling()) {
-        RCLCPP_INFO(get_logger(), "Forwarding cancel to Nav2 NavigateToPose...");
-        if (auto h = future_handle.get()) {
-          nav_action_client_->async_cancel_goal(h);
+    auto options = rclcpp_action::Client<NavToPose>::SendGoalOptions();
+    options.feedback_callback =
+      [goal_handle, feedback](NavGoalHandle::SharedPtr, const std::shared_ptr<const NavToPose::Feedback> &)
+      {
+        if (goal_handle->is_active()) {
+          goal_handle->publish_feedback(feedback);
         }
-        // The result callback will deliver canceled->canceled() to our client.
+      };
+
+    mr2_rover_auto::Nav2Goal<NavToPose> nav_goal_run(nav_action_client_);
+    const auto sent = nav_goal_run.send(nav_goal, options);
+    if (sent != mr2_rover_auto::kResultSuccess) {
+      fail(goal_handle, sent);
+      return;
+    }
+    RCLCPP_INFO(get_logger(), "Nav2 NavigateToPose goal accepted.");
+
+    while (rclcpp::ok()) {
+      if (nav_goal_run.ended(50ms)) {
+        finish(goal_handle, nav_goal_run.code());
         return;
       }
-      // Small sleep to yield; actual feedback/result handled by callbacks.
-      std::this_thread::sleep_for(50ms);
-      // You can also break when Nav2 goal handle is done; kept minimal here.
+      if (goal_handle->is_canceling()) {
+        RCLCPP_INFO(get_logger(), "Forwarding cancel to Nav2 NavigateToPose...");
+        if (nav_goal_run.cancel_and_wait()) {
+          finish(goal_handle, nav_goal_run.code());
+        } else {
+          fail(goal_handle, mr2_rover_auto::kResultNavCancelUnconfirmed);
+        }
+        return;
+      }
+      if (nav_goal_run.lost()) {
+        fail(goal_handle, mr2_rover_auto::kResultNavLost);
+        return;
+      }
     }
+  }
+
+  void finish(const std::shared_ptr<GoalHandleGO> & goal_handle, rclcpp_action::ResultCode code)
+  {
+    auto result = std::make_shared<GnssOnly::Result>();
+    if (code == rclcpp_action::ResultCode::SUCCEEDED) {
+      RCLCPP_INFO(get_logger(), "Nav2 NavigateToPose succeeded.");
+      result->navigation_result = mr2_rover_auto::kResultSuccess;
+      goal_handle->succeed(result);
+    } else if (goal_handle->is_canceling()) {
+      RCLCPP_INFO(get_logger(), "Nav2 NavigateToPose canceled.");
+      result->navigation_result = mr2_rover_auto::kResultFailed;
+      goal_handle->canceled(result);
+    } else {
+      fail(goal_handle, mr2_rover_auto::kResultNavAborted);
+    }
+  }
+
+  void fail(const std::shared_ptr<GoalHandleGO> & goal_handle, mr2_rover_auto::MissionResult reason)
+  {
+    RCLCPP_ERROR(get_logger(), "GnssOnly failed: %s", mr2_rover_auto::mission_result_text(reason));
+    auto result = std::make_shared<GnssOnly::Result>();
+    result->navigation_result = reason;
+    goal_handle->abort(result);
   }
 
   // ----- Members -----
