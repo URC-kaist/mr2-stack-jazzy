@@ -21,6 +21,7 @@ enum MissionResult : int32_t
   kResultNavAborted = -3,
   kResultNavCancelUnconfirmed = -4,
   kResultNavLost = -5,
+  kResultNotFound = -6,
 };
 
 inline const char * mission_result_text(int32_t result)
@@ -32,6 +33,7 @@ inline const char * mission_result_text(int32_t result)
     case kResultNavAborted: return "Nav2 could not reach the goal";
     case kResultNavCancelUnconfirmed: return "Nav2 did not confirm the cancel";
     case kResultNavLost: return "Nav2 stopped responding";
+    case kResultNotFound: return "searched the area and found nothing";
     default: return "failed";
   }
 }
