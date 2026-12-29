@@ -43,27 +43,13 @@ private:
     last_status_time_ = now();
     have_status_ = true;
 
+    // Rule 1.e.ii: flashing green on arrival, red while autonomous, blue whenever an operator can drive.
+    // The drive controller accepts manual commands in every state except RUNNING.
     uint8_t desired = mr2_led::srv::SetLedMode::Request::MODE_MANUAL;
     if (msg->arrival) {
       desired = mr2_led::srv::SetLedMode::Request::MODE_SUCCESS;
-    } else {
-      switch (msg->state) {
-        case 0:  // IDLE
-          desired = mr2_led::srv::SetLedMode::Request::MODE_MANUAL;
-          break;
-        case 1:  // RUNNING
-          desired = mr2_led::srv::SetLedMode::Request::MODE_AUTONOMOUS;
-          break;
-        case 2:  // PAUSED
-          desired = mr2_led::srv::SetLedMode::Request::MODE_MANUAL;
-          break;
-        case 3:  // COMPLETED
-          desired = mr2_led::srv::SetLedMode::Request::MODE_SUCCESS;
-          break;
-        default:
-          desired = mr2_led::srv::SetLedMode::Request::MODE_OFF;
-          break;
-      }
+    } else if (msg->state == 1 /* RUNNING */) {
+      desired = mr2_led::srv::SetLedMode::Request::MODE_AUTONOMOUS;
     }
 
     send_mode_if_changed_(desired);
