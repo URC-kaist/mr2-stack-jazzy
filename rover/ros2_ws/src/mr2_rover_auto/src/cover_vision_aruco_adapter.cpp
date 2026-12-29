@@ -48,6 +48,7 @@ public:
     filter_window_ = static_cast<size_t>(this->declare_parameter<int>("filter_window", 5));
     max_jump_m_ = this->declare_parameter<double>("max_jump_m", 2.0);
     detection_stale_sec_ = this->declare_parameter<double>("detection_stale_sec", 0.75);
+    filter_reset_sec_ = this->declare_parameter<double>("filter_reset_sec", 2.0);
     max_detection_distance_m_ = this->declare_parameter<double>("max_detection_distance_m", 0.0);
 
     force_enable_ = this->declare_parameter<bool>("force_enable", false);
@@ -282,6 +283,12 @@ private:
       filter_window_ = 1;
     }
 
+    // After a gap this may be another object, such as the next post: start the filter afresh.
+    if (last_pub_xy_.has_value() && (now - last_pub_time_).seconds() > filter_reset_sec_) {
+      recent_xy_.clear();
+      last_pub_xy_.reset();
+    }
+
     recent_xy_.emplace_back(pose_map.pose.position.x, pose_map.pose.position.y);
     while (recent_xy_.size() > filter_window_) {
       recent_xy_.pop_front();
@@ -351,6 +358,7 @@ private:
   size_t filter_window_{5};
   double max_jump_m_{2.0};
   double detection_stale_sec_{0.75};
+  double filter_reset_sec_{2.0};
   double max_detection_distance_m_{0.0};
 
   tf2_ros::Buffer tf_buffer_;
