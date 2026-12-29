@@ -37,6 +37,7 @@ cover_vision_yolo_adapter:
     min_publish_interval_sec: 0.1
     filter_window: 5
     max_jump_m: 2.0
+    detection_stale_sec: 0.75 # same as cover_vision_server
     max_detection_distance_m: 3.5
 
 cover_vision_aruco_adapter:
@@ -54,5 +55,6 @@ cover_vision_aruco_adapter:
     min_publish_interval_sec: 0.1
     filter_window: 5
     max_jump_m: 2.0
+    detection_stale_sec: 0.75 # same as cover_vision_server
     max_detection_distance_m: 3.5
     force_enable: true # easier debugging
