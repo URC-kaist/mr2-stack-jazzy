@@ -143,7 +143,7 @@ def run(options):
         state = Measurements(node, world, options, options.stats or folder/"stats.json")
         controller = Control(session, folder, options.year, options.arm, options.mode, iface, xml)
         stack.callback(controller.close)
-        video = Video(node, world.model, streams) if streams else None
+        video = Video(world.model, streams) if streams else None
         if video:
             stack.callback(video.close)
         if options.gui:
