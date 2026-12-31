@@ -95,20 +95,23 @@ def start_arm_controller(session, folder, model):
 
 
 @contextmanager
-def controls(mode, video_file=None, *, arm="none", model=None, gazebo_stats=False):
+def controls(mode, video_file=None, *, arm="none", model=None, gazebo_stats=False,
+             lite_stats=None, year="2027"):
     """Start the operator path. Without a URDF, run radio-only on wall time."""
     if arm not in ("none", "legacy", "2027"):
         raise ValueError(arm)
     if mode not in ("direct", "vcan"):
         raise ValueError(mode)
     if not (DASHBOARD / "index.html").is_file():
-        raise RuntimeError("Run ./run-gazebo.sh --build first")
+        raise RuntimeError("Build the training dashboard first")
     for port in (RADIO_PORT, UI_PORT):
         if listening(port):
             raise RuntimeError(f"Local port {port} already in use")
     with ExitStack() as stack:
         session = Session(f"http://{HOST}:{UI_PORT}/?training={mode}", stack)
         folder = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="mr2-xbee-")))
+        if lite_stats:
+            session.url += "&engine=lite"
         if arm != "none":
             session.url += f"&arm={arm}"
         arm_args = []
@@ -149,7 +152,11 @@ def controls(mode, video_file=None, *, arm="none", model=None, gazebo_stats=Fals
         gateway = ["node", "training_gateway.cjs", base, str(RADIO_PORT)]
         if video_file:
             gateway.append(video_file)
-        session.start("gateway", gateway)
+        engine = "lite" if lite_stats else "gazebo"
+        session.start("gateway", [
+            "env", f"MR2_TRAINING_ENGINE={engine}", f"MR2_TRAINING_YEAR={year}",
+            f"MR2_TRAINING_ARM={arm}", f"MR2_TRAINING_MODE={mode}", *gateway
+        ])
         session.wait(lambda: listening(RADIO_PORT), "gateway")
         session.start(
             "dashboard",
@@ -161,6 +168,7 @@ def controls(mode, video_file=None, *, arm="none", model=None, gazebo_stats=Fals
                 DASHBOARD,
                 *arm_args,
                 *(["--gazebo-stats"] if gazebo_stats else []),
+                *(["--lite-stats", lite_stats] if lite_stats else []),
             ],
         )
         session.wait(lambda: listening(UI_PORT), "dashboard")

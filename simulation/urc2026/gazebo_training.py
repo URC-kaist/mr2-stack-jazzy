@@ -53,7 +53,7 @@ def run(options):
         model = description("direct", arm=options.arm, year=options.year)
     video_file = config if video["streams"] else None
     with controls(
-        mode, video_file, arm=options.arm, model=model, gazebo_stats=True
+        mode, video_file, arm=options.arm, model=model, gazebo_stats=True, year=options.year
     ) as session:
         if video_file:
             topics = [s["source"]["ros_topic"] for s in video["streams"]]

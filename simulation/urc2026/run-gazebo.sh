@@ -54,14 +54,7 @@ if [[ "$action" == --build || ! -f "$world" || lander/build.py -nt "$world" ||
       lander/fit.json -nt "$world" || lander/servicing.sdf -nt "$world" || ! -f lander/urc_lander/model.sdf ]]; then
     python3 lander/build.py --drive-world "$world"
 fi
-if [[ "$action" == --build || ! -f state/dashboard/index.html ||
-      state/vite.config.local.mjs -nt state/dashboard/index.html ||
-      ( ! -f state/vite.config.local.mjs && -f state/dashboard/.local-build ) ||
-      ! -f state/dashboard/arm-2027.html || -n $(find arm-viewer -newer state/dashboard/arm-2027.html -print -quit) ||
-      ! -d ../../base/gateway/node_modules/serialport || build-dashboard.sh -nt state/dashboard/index.html ||
-      -n $(find ../../dashboard/src -newer state/dashboard/index.html -print -quit) ]]; then
-    ./build-dashboard.sh
-fi
+build_operator_if_needed "$action"
 if [[ "$action" == --build ]]; then
     SDF_PATH="$PWD/lander" gz sdf -k "$world"
     exit

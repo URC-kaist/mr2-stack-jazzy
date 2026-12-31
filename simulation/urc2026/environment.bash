@@ -14,3 +14,15 @@ load_workspace() {
     unset ROS_LOCALHOST_ONLY ROS_STATIC_PEERS ROS_DISCOVERY_SERVER
     mkdir -p state
 }
+
+build_operator_if_needed() {
+    local action=$1
+    if [[ "$action" == --build || ! -f state/dashboard/index.html ||
+          state/vite.config.local.mjs -nt state/dashboard/index.html ||
+          ( ! -f state/vite.config.local.mjs && -f state/dashboard/.local-build ) ||
+          ! -f state/dashboard/arm-2027.html || -n $(find arm-viewer -newer state/dashboard/arm-2027.html -print -quit) ||
+          ! -d ../../base/gateway/node_modules/serialport || build-dashboard.sh -nt state/dashboard/index.html ||
+          -n $(find ../../dashboard/src -newer state/dashboard/index.html -print -quit) ]]; then
+        ./build-dashboard.sh
+    fi
+}
