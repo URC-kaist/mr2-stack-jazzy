@@ -116,6 +116,13 @@ class InstallerBoundaries(unittest.TestCase):
         info = json.loads((ROOT / "versions.json").read_text())["ros_apt_source"]
         self.assertEqual(SETUP.sha256(ROOT / "assets" / info["filename"]), info["sha256"])
 
+    def test_npm_lockfiles_match_manifest(self):
+        locks = json.loads((ROOT / "versions.json").read_text())["npm_locks"]
+        for relative in ("base/gateway/package-lock.json", "dashboard/package-lock.json"):
+            with self.subTest(lockfile=relative):
+                self.assertEqual(SETUP.sha256(SETUP.REPO / relative), locks[relative],
+                                 "Review the lockfile change and update scripts/setup/versions.json")
+
     def test_entrypoint_cannot_be_changed_with_an_abbreviated_profile(self):
         p = subprocess.run(['bash', str(ROOT.parent / 'setup_dev.bash'), '--prof=base', '--plan'],
                            text=True, capture_output=True)
