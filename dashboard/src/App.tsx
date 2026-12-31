@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { FiMaximize2, FiMinimize2 } from 'react-icons/fi'
 import ControlPanel from './components/ControlPanel'
 import MissionPanels from './components/MissionPanels'
 import MissionTabs, { type MissionTabId } from './components/MissionTabs'
 import './components/layout.css'
+
+const VR = lazy(() => import('./vr/VR'))
 
 const App = () => {
   const [activeTab, setActiveTab] = useState<MissionTabId>(
@@ -16,6 +18,10 @@ const App = () => {
     document.addEventListener('fullscreenchange', syncFullscreen)
     return () => document.removeEventListener('fullscreenchange', syncFullscreen)
   }, [])
+
+  if (import.meta.env.MODE === 'training' && location.pathname === '/vr') {
+    return <Suspense fallback="Opening VR…"><VR /></Suspense>
+  }
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) {
