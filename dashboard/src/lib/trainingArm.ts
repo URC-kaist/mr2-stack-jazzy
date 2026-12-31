@@ -1,10 +1,8 @@
+import { axis, rates } from '../vr/input'
 import type { getXbeeGatewayClient } from './xbeeGateway'
 
 type Gateway = ReturnType<typeof getXbeeGatewayClient>
 export type Target = 'drive' | 'joint' | 'tool'
-
-const axis = (v = 0) =>
-  Number.isFinite(v) && Math.abs(v) >= 0.08 ? Math.max(-1, Math.min(1, v)) : 0
 
 const nextTarget: Record<Target, Target> = { drive: 'joint', joint: 'tool', tool: 'drive' }
 
@@ -13,7 +11,7 @@ const dpadUp = (pad?: Gamepad) => {
   return !!up?.pressed || (up?.value ?? 0) >= 0.5
 }
 
-const neutral = (pad: Gamepad) =>
+export const neutral = (pad: Gamepad) =>
   [0, 1, 2, 3].every(i => !axis(pad.axes[i])) &&
   // Unlike sticks, drive triggers respond to even a partial press.
   [4, 5, 6, 7, 14, 15].every(i => !pad.buttons[i]?.value)
@@ -48,7 +46,7 @@ class ArmInput {
   }
 
   beginJog(gateway: Gateway, pointer: number, index: number, direction: number) {
-    if (!this.releasePad || this.jog || document.hidden || !gateway.isConnected()) return
+    if (!this.releasePad || this.jog || document.hidden || !gateway.isConnected() || !gateway.control.allowed()) return
     // Disarm the previous source first. A held stick must not resume after pointer-up.
     this.releasePad()
     const velocity = [0, 0, 0, 0, 0, 0]
@@ -59,7 +57,7 @@ class ArmInput {
 
   repeatJog(gateway: Gateway) {
     if (!this.jog) return false
-    if (document.hidden || !gateway.isConnected()) this.endJog(gateway)
+    if (document.hidden || !gateway.isConnected() || !gateway.control.allowed()) this.endJog(gateway)
     else if (modernArm) gateway.sendCmdArm2027(1, this.jog.velocity)
     else gateway.sendCmdArmJoint({ velocities_rad_s: this.jog.velocity })
     return true
@@ -88,9 +86,8 @@ class ArmInput {
     if (modernArm) {
       const grip = button(5) - button(4)
       const joint = this.target === 'joint'
-      const rates = joint ? [-lx * 0.125, -ly, -ry, rx, triggers, grip]
-        : [-ly * 0.15, -lx * 0.15, triggers * 0.15, -ry, rx, grip]
-      return gateway.sendCmdArm2027(joint ? 1 : 2, rates.map(v => v * speed))
+      const axes = [-lx, -ly, -ry, rx, triggers, grip]
+      return gateway.sendCmdArm2027(joint ? 1 : 2, rates(this.target, axes, speed))
     }
     const yaw = button(15) - button(14)
     if (this.target === 'joint') {
