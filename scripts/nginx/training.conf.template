@@ -1,0 +1,44 @@
+daemon off;
+master_process off;
+pid nginx.pid;
+error_log stderr crit;
+events {}
+http {
+  access_log off;
+  client_body_temp_path body;
+  proxy_temp_path proxy;
+  fastcgi_temp_path fastcgi;
+  scgi_temp_path scgi;
+  uwsgi_temp_path uwsgi;
+  server {
+    listen @HOST@ @SSL@;
+    server_name @IP@;
+    @CERT@
+    if ($http_host != "@HOST@") { return 403; }
+    auth_basic "MR2 training";
+    auth_basic_user_file users;
+    proxy_http_version 1.1;
+    proxy_buffering off;
+    proxy_set_header Authorization "";
+    proxy_set_header Host $http_host;
+    add_header Cache-Control "no-store" always;
+    add_header X-Frame-Options SAMEORIGIN always;
+
+    location ~ ^/(xbee|video)-ws$ {
+      if ($http_origin != "@ORIGIN@") { return 403; }
+      proxy_set_header Host $http_host;
+      proxy_set_header Authorization "";
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection "upgrade";
+      proxy_set_header X-MR2-User $remote_user;
+      proxy_set_header X-MR2-Proxy @SECRET@;
+      proxy_read_timeout 1h;
+      proxy_pass http://127.0.0.1:@RADIO@;
+    }
+    location = /video/streams { proxy_pass http://127.0.0.1:@RADIO@; }
+    location ~ ^/(training/(arm|rtf)|vr|index\.html|arm-2027\.html|assets/.*|vendor/.*|[^/]+\.(js|svg|ico|png))?$ {
+      proxy_pass http://127.0.0.1:@UI@;
+    }
+    location / { return 404; }
+  }
+}

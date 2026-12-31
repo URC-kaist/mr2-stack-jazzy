@@ -6,8 +6,9 @@ function trainingIdentity(req, { proxyKey, uiPort, radioPort }) {
   if (req.socket.remoteAddress !== '127.0.0.1') return null
   const h = req.headers
   if (h['x-mr2-proxy'] !== undefined || h['x-mr2-user'] !== undefined) {
+    const usb = /^127\.0\.0\.1:\d+$/.test(h.host) && h.origin === 'http://' + h.host
     if (!proxyKey || h['x-mr2-proxy'] !== proxyKey ||
-        h.origin !== 'https://' + h.host) return null
+        (!usb && h.origin !== 'https://' + h.host)) return null
     switch (h['x-mr2-user']) {
       case 'vr': return { roles: ['vr'] }
       case 'ps5': return { roles: ['ps5'] }
