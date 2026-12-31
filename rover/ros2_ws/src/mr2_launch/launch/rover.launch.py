@@ -55,21 +55,18 @@ def generate_launch_description():
         default_value="can0",
         description="CAN interface used by the AK servo hardware",
     )
-    rover_variant_arg = DeclareLaunchArgument("rover_variant", default_value="output_actuator")
+    rover_variant_arg = DeclareLaunchArgument("rover_variant", default_value="output_actuator", choices=["output_actuator", "new_motors"])
+    is_new = EqualsSubstitution(LaunchConfiguration("rover_variant"), "new_motors")
+    year = IfElseSubstitution(is_new, if_value="2027", else_value="2026")
+    has_2026_modules = IfElseSubstitution(is_new, if_value="false", else_value="true")
     motor_config_arg = DeclareLaunchArgument("motor_config", default_value=PathJoinSubstitution(
-        [FindPackageShare("mr2_rover_description"), "config", "hardware", "new_rover_motors.yaml"]))
+        [FindPackageShare("mr2_rover_description"), year, "hardware", "devices.yaml"]))
     controller_config_arg = DeclareLaunchArgument(
         "controller_config",
         default_value=PathJoinSubstitution(
             [
                 FindPackageShare("mr2_rover_description"),
-                "config",
-                "controllers",
-                IfElseSubstitution(
-                    EqualsSubstitution(LaunchConfiguration("mode"), "sim"),
-                    if_value="rover_sim_controllers.yaml",
-                    else_value="rover_controllers.yaml",
-                ),
+                year, "controllers", "drive.yaml",
             ]
         ),
         description="Controller parameter file for the selected mode",
@@ -86,7 +83,7 @@ def generate_launch_description():
     )
     enable_manipulator_module_arg = DeclareLaunchArgument(
         "enable_manipulator_module",
-        default_value="true",
+        default_value=has_2026_modules,
         description="Enable manipulator URDF, ros2_control, and MoveIt2 components",
     )
     enable_manipulator_module_sim_arg = DeclareLaunchArgument(
@@ -96,7 +93,7 @@ def generate_launch_description():
     )
     enable_autonomous_module_arg = DeclareLaunchArgument(
         "enable_autonomous_module",
-        default_value="true",
+        default_value=has_2026_modules,
         description="Enable autonomous camera module (front_camera)",
     )
     enable_science_module_arg = DeclareLaunchArgument(
@@ -230,7 +227,7 @@ def generate_launch_description():
     rover_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             PathJoinSubstitution(
-                [FindPackageShare("mr2_rover_description"), "launch", "sim.launch.py"]
+                [FindPackageShare("mr2_simulation"), "launch", "sim.launch.py"]
             )
         ),
         launch_arguments={
@@ -247,7 +244,7 @@ def generate_launch_description():
     rover_real_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             PathJoinSubstitution(
-                [FindPackageShare("mr2_rover_description"), "launch", "real.launch.py"]
+                [FindPackageShare("mr2_launch"), "launch", "real.launch.py"]
             )
         ),
         launch_arguments={

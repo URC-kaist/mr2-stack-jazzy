@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:property name="camera_file" value="$(arg camera_config)"/>
+  <xacro:if value="${len(camera_file) > 0}">
+    <xacro:include filename="$(find mr2_simulation)/common/cameras.xacro"/>
+    <xacro:training_cameras streams="${xacro.load_yaml(camera_file)['streams']}"/>
+  </xacro:if>
+  <gazebo>
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>/new_rover/physics_joints</topic>
+    </plugin>
+  </gazebo>
+</robot>

@@ -8,7 +8,6 @@ from launch_ros.substitutions import FindPackageShare
 
 def generate_launch_description():
     mr2_launch_share = FindPackageShare("mr2_launch")
-    rover_description_share = FindPackageShare("mr2_rover_description")
     rover_auto_share = FindPackageShare("mr2_rover_auto")
     yolo_model_path = LaunchConfiguration("yolo_model_path")
 
@@ -31,7 +30,7 @@ def generate_launch_description():
 
     real_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
-            [PathJoinSubstitution([rover_description_share, "launch", "real.launch.py"])]
+            [PathJoinSubstitution([mr2_launch_share, "launch", "real.launch.py"])]
         ),
         launch_arguments={
             "enable_manipulator_module": "false",
@@ -79,7 +78,7 @@ def generate_launch_description():
     )
 
     passive_rocker_joint_state = Node(
-        package="mr2_rover_description",
+        package="mr2_launch",
         executable="static_joint_state_publisher",
         name="passive_rocker_joint_state",
         output="screen",

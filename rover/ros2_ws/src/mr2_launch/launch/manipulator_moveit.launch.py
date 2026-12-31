@@ -6,10 +6,10 @@ from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description():
-    desc_pkg = FindPackageShare("mr2_rover_description")
+    launch_pkg = FindPackageShare("mr2_launch")
 
     default_controller = PathJoinSubstitution(
-        [desc_pkg, "config", "controllers", "manipulator_controllers.yaml"]
+        [launch_pkg, "bench", "arm_2026.yaml"]
     )
 
     can_iface = LaunchConfiguration("can_iface")
@@ -34,7 +34,7 @@ def generate_launch_description():
     manipulator_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             PathJoinSubstitution(
-                [desc_pkg, "launch", "manipulator_ak_can.launch.py"]
+                [launch_pkg, "launch", "manipulator_ak_can.launch.py"]
             )
         ),
         launch_arguments={

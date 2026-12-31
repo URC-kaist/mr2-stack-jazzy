@@ -1,0 +1,4 @@
+rover_controller:
+  ros__parameters:
+    odom_use_vector_fit: true
+    odom_wheel_drive_enabled: [true, true, true, true]

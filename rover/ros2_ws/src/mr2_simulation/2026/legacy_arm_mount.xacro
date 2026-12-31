@@ -1,0 +1,85 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:property name="mount" value="${xacro.load_yaml('$(find mr2_simulation)/2026/legacy_arm_mount.yaml')}"/>
+  <xacro:property name="jaw_travel" value="${mount['jaw_travel_m']}"/>
+  <xacro:macro name="training_arm">
+    <joint name="arm_mount" type="fixed">
+      <parent link="base_chassis"/><child link="arm_pedestal"/>
+      <origin xyz="${mount['xyz'][0]} ${mount['xyz'][1]} ${mount['xyz'][2]}" rpy="${mount['rpy'][0]} ${mount['rpy'][1]} ${mount['rpy'][2]}"/>
+    </joint>
+    <link name="arm_pedestal">
+      <collision>
+        <origin xyz="0 0 -0.01"/>
+        <geometry><cylinder radius="0.12" length="0.02"/></geometry>
+      </collision>
+      <visual>
+        <origin xyz="0 0 -0.01"/>
+        <geometry><cylinder radius="0.12" length="0.02"/></geometry>
+        <material name="ArmGrey"/>
+      </visual>
+    </link>
+    <xacro:manipulator length="0" height="0" parent="arm_pedestal" training="true"/>
+  </xacro:macro>
+
+  <!-- The rotary actuator drives opposed linear slides along the local Y axis. -->
+  <xacro:macro name="training_finger" params="link joint sign">
+    <link name="${link}">
+      <xacro:inertia xyz="0.045 0 0" mass="0.055" xx="0.000006" yy="0.000043" zz="0.00004"/>
+      <visual>
+        <origin xyz="0.045 0 0"/>
+        <geometry><box size="0.09 0.014 0.03"/></geometry>
+        <material name="ArmGrey"/>
+      </visual>
+      <collision>
+        <origin xyz="0.045 0 0"/>
+        <geometry><box size="0.09 0.014 0.03"/></geometry>
+      </collision>
+      <visual>
+        <origin xyz="0.075 ${-sign*0.009} 0"/>
+        <geometry><box size="0.03 0.004 0.03"/></geometry>
+        <material name="pad"><color rgba="0.12 0.14 0.14 1"/></material>
+      </visual>
+      <collision>
+        <origin xyz="0.075 ${-sign*0.009} 0"/>
+        <geometry><box size="0.03 0.004 0.03"/></geometry>
+      </collision>
+    </link>
+    <joint name="${joint}" type="prismatic">
+      <parent link="eef_link"/><child link="${link}"/>
+      <origin xyz="0 ${sign*0.011} 0"/><axis xyz="0 1 0"/>
+      <limit lower="${-jaw_travel if sign &lt; 0 else 0}"
+             upper="${jaw_travel if sign &gt; 0 else 0}" effort="25" velocity="${2*jaw_travel/arm_gripper_upper_limit}"/>
+      <mimic joint="arm_gripper" multiplier="${sign*jaw_travel/arm_gripper_upper_limit}"/>
+    </joint>
+  </xacro:macro>
+  <xacro:macro name="training_hand">
+    <link name="arm_palm">
+      <xacro:inertia xyz="0 0 0" mass="0.15" xx="0.0001" yy="0.00025" zz="0.00025"/>
+      <visual><geometry><box size="0.115 0.055 0.05"/></geometry><material name="ArmGrey"/></visual>
+      <collision><geometry><box size="0.115 0.055 0.05"/></geometry></collision>
+      <visual>
+        <origin xyz="0.0475 0 0"/>
+        <geometry><box size="0.02 ${2*(jaw_travel+0.02)} 0.04"/></geometry>
+        <material name="guide"><color rgba="0.22 0.27 0.32 1"/></material>
+      </visual>
+      <collision>
+        <origin xyz="0.0475 0 0"/>
+        <geometry><box size="0.02 ${2*(jaw_travel+0.02)} 0.04"/></geometry>
+      </collision>
+    </link>
+    <joint name="palm_mount" type="fixed">
+      <parent link="arm_l6"/><child link="arm_palm"/><origin xyz="0.1575 0 0"/>
+    </joint>
+    <!-- Keep the encoder and controller in radians. Neither jaw is a child of the rotor. -->
+    <link name="gripper_rotor">
+      <xacro:inertia xyz="0 0 0" mass="0.03" xx="0.00001" yy="0.00001" zz="0.00001"/>
+    </link>
+    <joint name="arm_gripper" type="revolute">
+      <parent link="eef_link"/><child link="gripper_rotor"/>
+      <origin xyz="-0.03 0 0"/><axis xyz="0 0 1"/>
+      <limit lower="0" upper="${arm_gripper_upper_limit}" effort="2" velocity="2"/>
+    </joint>
+    <xacro:training_finger link="gripper_link" joint="finger_slide" sign="1"/>
+    <xacro:training_finger link="opposing_finger" joint="opposing_joint" sign="-1"/>
+  </xacro:macro>
+</robot>

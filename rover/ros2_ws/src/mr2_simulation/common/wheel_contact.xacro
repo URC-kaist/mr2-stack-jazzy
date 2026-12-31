@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Bullet's default torsional friction can stall stationary steering. -->
+  <xacro:macro name="contact" params="prefix">
+    <gazebo reference="${prefix}_wheel">
+      <collision>
+          <surface>
+            <friction>
+              <torsional><coefficient>0.005</coefficient></torsional>
+              <bullet><friction>1.0</friction><friction2>1.0</friction2></bullet>
+            </friction>
+          </surface>
+      </collision>
+    </gazebo>
+  </xacro:macro>
+  <xacro:contact prefix="fl"/>
+  <xacro:contact prefix="fr"/>
+  <xacro:contact prefix="rl"/>
+  <xacro:contact prefix="rr"/>
+</robot>

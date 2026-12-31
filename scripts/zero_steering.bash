@@ -18,7 +18,7 @@ import time
 sys.path.insert(0, sys.argv.pop(1))
 from check_hardware_health import (
     DEFAULT_MOTOR_CONFIG, MotorCAN, STEERING, check_can_interface,
-    load_motor_config, motor_number,
+    calibration_path, load_motor_config, motor_number, read_device_yaml,
 )
 
 
@@ -84,7 +84,7 @@ def main():
     parser.add_argument("-n", "--node", type=int, choices=tuple(STEERING), action="append",
                         help="1=FR, 2=RR, 3=FL, 4=RL; repeat as needed, default all four")
     parser.add_argument("--config", "--motor-config", type=Path, default=DEFAULT_MOTOR_CONFIG,
-                        help="source new_rover_motors.yaml to update")
+                        help="source devices.yaml (or a legacy standalone motor YAML)")
     parser.add_argument("--timeout", type=float, default=0.3, help="per-query timeout in seconds (0, 10]")
     parser.add_argument("--yes", action="store_true", help="confirm straight alignment and write selected YAML zeros")
     parser.add_argument("--dry-run", action="store_true", help="print the plan without opening CAN or changing files")
@@ -92,13 +92,16 @@ def main():
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= 10:
         parser.error("--timeout must be in (0, 10] seconds")
     path = args.config.resolve()
-    original, config = load_motor_config(path)
+    device_text, config = load_motor_config(path)
+    target = calibration_path(path, config)
+    original, calibration = read_device_yaml(target)
     nodes = list(dict.fromkeys(args.node or STEERING))
     scales = {node: motor_number(config["devices"].get(STEERING[node], {}),
                                  "position_counts_per_output_turn", positive=True) for node in nodes}
     reductions = {node: motor_number(config["devices"][STEERING[node]],
                                      "speed_feedback_reduction", positive=True) for node in nodes}
     print(f"Configuration: {path}")
+    print(f"Calibration: {target}")
     print("Mounting zero: A3 signed count * 2*pi / position_counts_per_output_turn")
     if args.dry_run:
         for node in nodes:
@@ -137,15 +140,17 @@ def main():
         zeros[key] = samples[node][-1] * math.tau / scales[node]
         print(f"{key} (ID {node}): A3={samples[node]}, previous={config['devices'][key].get('zero_offset_rad')}")
         print(f"  zero_offset_rad: {zeros[key]:.17g}")
-    updated = replace_zeros(original, config, zeros)
+    updated = replace_zeros(original, calibration, zeros)
     if not args.yes:
         print("Preview only. After confirming the wheels are straight, rerun with --yes to update YAML.")
         return 0
-    backup = write_config(path, original, updated)
-    print(f"Updated selected mounting zeros in {path}")
+    if path.read_text() != device_text:
+        raise ValueError("Device configuration changed during calibration")
+    backup = write_config(target, original, updated)
+    print(f"Updated selected mounting zeros in {target}")
     print(f"Previous YAML backup: {backup}")
     print("Restart ROS with this exact configuration (avoid an older installed copy):")
-    print(f"  ros2 launch mr2_rover_description new_rover.launch.py motor_config:={path}")
+    print(f"  ros2 launch mr2_launch new_rover.launch.py motor_config:={path}")
     return 0
 
 

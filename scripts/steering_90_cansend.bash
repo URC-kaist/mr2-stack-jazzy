@@ -3,7 +3,7 @@ set -euo pipefail
 
 IFACE="${1:-can0}"
 
-# Steering output actuator node IDs from rover_can.ros2_control.xacro:
+# Steering output actuator node IDs from 2026/hardware/devices.yaml:
 #   rr=1, fl=2, fr=3, rl=4
 NODE_IDS=(1 2 3 4)
 RATE_HZ=20

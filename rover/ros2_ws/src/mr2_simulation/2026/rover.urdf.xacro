@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="rover">
+  <xacro:arg name="training" default="false"/>
+  <xacro:arg name="camera_config" default=""/>
+  <xacro:arg name="training_bus" default=""/>
+  <xacro:arg name="ros2_control_config" default="$(find mr2_rover_description)/2026/controllers/drive.yaml"/>
+  <xacro:property name="sim_config" value="$(find mr2_simulation)/2026"/>
+  <xacro:if value="$(arg training)">
+    <xacro:include filename="$(find mr2_rover_description)/common/inertia.xacro"/>
+    <xacro:include filename="legacy_arm_mount.xacro"/>
+  </xacro:if>
+  <xacro:include filename="$(find mr2_rover_description)/2026/rover.urdf.xacro"/>
+  <xacro:include filename="../common/wheel_contact.xacro"/>
+  <xacro:include filename="control.xacro"/>
+  <xacro:include filename="sensors.xacro"/>
+  <xacro:rover_gazebo_sensors ros2_control_config="$(arg ros2_control_config)" enable_autonomous_module="${enable_autonomous_module_value}"/>
+  <xacro:rover_gazebo_ros2_control name="GazeboSimSystem" ros2_control_config="$(arg ros2_control_config)" enable_manipulator_module="${enable_manipulator_module_value}"/>
+  <xacro:if value="$(arg training)">
+    <xacro:include filename="../common/sensors.xacro"/>
+    <xacro:if value="${enable_manipulator_module_value and not len('$(arg training_bus)')}">
+      <xacro:include filename="arm_control.xacro"/>
+      <xacro:training_arm_control/>
+    </xacro:if>
+  </xacro:if>
+  <xacro:if value="${len('$(arg training_bus)') > 0}">
+    <!-- Virtual actuators follow controller travel. Physical CAN checks retain their own limits. -->
+    <xacro:property name="training_drive" value="${xacro.load_yaml('$(arg ros2_control_config)')['rover_controller']['ros__parameters']}"/>
+    <xacro:property name="steering_limit_deg" value="${training_drive['max_steer'] * 180.0 / pi}"/>
+    <xacro:rover_can_ros2_control name="RoverCanSystem" can_iface="$(arg training_bus)" enable_manipulator_module="${enable_manipulator_module_value}"/>
+  </xacro:if>
+</robot>

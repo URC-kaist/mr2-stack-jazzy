@@ -512,7 +512,7 @@ dashboard에서 science service나 mission action을 누를 수 있는 이유가
 | 패키지 | 하는 일 |
 |---|---|
 | `mr2_launch` | top-level rover bringup |
-| `mr2_rover_description` | URDF/Xacro, controller config, sim/real launch |
+| `mr2_rover_description` | URDF/Xacro, hardware calibration, controller config |
 | `mr2_rover_control` | custom rover controller |
 | `mr2_rover_auto` | mission, Nav2, localization, map/traversability |
 | `mr2_xbee_bridge` | XBee protocol to ROS bridge |

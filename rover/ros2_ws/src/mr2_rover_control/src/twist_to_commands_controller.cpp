@@ -11,9 +11,9 @@ namespace mr2_rover_control {
 controller_interface::CallbackReturn TwistToCommandsController::on_init() {
   auto_declare<std::vector<std::string>>("wheel_joints", {});
   auto_declare<std::vector<std::string>>("steering_joints", {});
-  auto_declare<double>("wheel_base", 0.95386);
-  auto_declare<double>("track_width", 0.6504);
-  auto_declare<double>("wheel_radius", 0.17);
+  auto_declare<double>("wheel_base", 0.0);
+  auto_declare<double>("track_width", 0.0);
+  auto_declare<double>("wheel_radius", 0.0);
   auto_declare<double>("max_wheel_linear_speed", 0.4);
   auto_declare<double>("max_steer", 2.35619); // +/- 135 degrees
   auto_declare<double>("twist_timeout", 0.5);
@@ -93,6 +93,13 @@ TwistToCommandsController::on_configure(const rclcpp_lifecycle::State &) {
   wheel_base_ = get_node()->get_parameter("wheel_base").as_double();
   track_width_ = get_node()->get_parameter("track_width").as_double();
   wheel_radius_ = get_node()->get_parameter("wheel_radius").as_double();
+  for (const auto value : {wheel_base_, track_width_, wheel_radius_}) {
+    if (!std::isfinite(value) || value <= 0.0) {
+      RCLCPP_ERROR(get_node()->get_logger(),
+                   "Supply positive wheel_base, track_width and wheel_radius from geometry.yaml");
+      return controller_interface::CallbackReturn::ERROR;
+    }
+  }
   max_wheel_linear_speed_ =
       get_node()->get_parameter("max_wheel_linear_speed").as_double();
   max_wheel_linear_speed_ = std::max(0.0, max_wheel_linear_speed_);
@@ -486,9 +493,20 @@ TwistToCommandsController::update(const rclcpp::Time &,
   const auto now = get_node()->now();
   const bool timed_out = (now - last_twist_time_).seconds() > timeout_;
   const double dt = std::max(0.0, period.seconds());
-  const double target_vx = timed_out ? 0.0 : last_twist_.linear.x;
-  const double target_vy = timed_out ? 0.0 : last_twist_.linear.y;
-  const double target_wz = timed_out ? 0.0 : last_twist_.angular.z;
+  // Bound the demand before slew limiting. Otherwise an unreachable target
+  // accumulates in limited_twist_ and delays braking even after a timeout.
+  double target_vx = timed_out ? 0.0 : last_twist_.linear.x;
+  double target_vy = timed_out ? 0.0 : last_twist_.linear.y;
+  double target_wz = timed_out ? 0.0 : last_twist_.angular.z;
+  const double peak = std::hypot(
+      std::abs(target_vx) + std::abs(target_wz) * track_width_ * 0.5,
+      std::abs(target_vy) + std::abs(target_wz) * wheel_base_ * 0.5);
+  if (max_wheel_linear_speed_ > 0.0 && peak > max_wheel_linear_speed_) {
+    const double scale = max_wheel_linear_speed_ / peak;
+    target_vx *= scale;
+    target_vy *= scale;
+    target_wz *= scale;
+  }
 
   limited_twist_.linear.x =
       applyRateLimit(target_vx, limited_twist_.linear.x, rate_limit_vx_, dt);

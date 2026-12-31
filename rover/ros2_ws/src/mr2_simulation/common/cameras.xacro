@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Keep the chassis inertia unchanged. Gazebo lumps the fixed sensor frames. -->
+  <xacro:macro name="training_cameras" params="streams">
+    <xacro:if value="${len(streams) > 0}">
+      <xacro:property name="stream" value="${streams[0]}"/>
+      <xacro:property name="mount" value="${stream['mount']}"/>
+      <xacro:property name="cam" value="${stream['stream_id']}_camera"/>
+      <link name="${cam}"/>
+      <joint name="${cam}_mount" type="fixed">
+        <origin xyz="${mount['xyz'][0]} ${mount['xyz'][1]} ${mount['xyz'][2]}" rpy="0 ${mount['pitch']} ${mount['yaw']}"/>
+        <parent link="${stream['mount'].get('parent', 'arm_l6') if stream['stream_id'] == 'wrist' else 'base_chassis'}"/>
+        <child link="${cam}"/>
+      </joint>
+      <link name="${cam}_optical"/>
+      <joint name="${cam}_optical_joint" type="fixed">
+        <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+        <parent link="${cam}"/>
+        <child link="${cam}_optical"/>
+      </joint>
+      <gazebo reference="${cam}">
+        <sensor name="${cam}" type="camera">
+          <always_on>true</always_on>
+          <visualize>false</visualize>
+          <update_rate>${stream['framerate']}</update_rate>
+          <topic>${stream['source']['ros_topic']}</topic>
+          <gz_frame_id>${cam}_optical</gz_frame_id>
+          <camera>
+            <horizontal_fov>${mount['hfov']}</horizontal_fov>
+            <image>
+              <width>${stream['width']}</width>
+              <height>${stream['height']}</height>
+              <format>R8G8B8</format>
+              <anti_aliasing>1</anti_aliasing>
+            </image>
+            <clip><near>0.03</near><far>80</far></clip>
+          </camera>
+        </sensor>
+      </gazebo>
+      <xacro:training_cameras streams="${streams[1:]}"/>
+    </xacro:if>
+  </xacro:macro>
+</robot>

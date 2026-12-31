@@ -7,7 +7,7 @@ Usage:
   scripts/check_battery_status.bash [options]
 
 Capture CAN traffic, then summarize both rover battery monitors as configured
-by rover/ros2_ws/src/mr2_rover_description/launch/real.launch.py.
+by rover/ros2_ws/src/mr2_launch/launch/real.launch.py.
 
 Options:
   -i, --iface IFACE      CAN interface (default: can0)

@@ -55,7 +55,7 @@ def generate_launch_description():
     controller_config_arg = DeclareLaunchArgument(
         "controller_config",
         default_value=PathJoinSubstitution(
-            [FindPackageShare("mr2_rover_description"), "config", "controllers", "rover_controllers.yaml"]
+            [FindPackageShare("mr2_rover_description"), "2026", "controllers", "drive.yaml"]
         ),
         description="Controller manager YAML shared by sim and hardware",
     )
@@ -499,7 +499,7 @@ def generate_launch_description():
     )
 
     passive_rocker_joint_state = Node(
-        package="mr2_rover_description",
+        package="mr2_launch",
         executable="static_joint_state_publisher",
         name="passive_rocker_joint_state",
         output="screen",

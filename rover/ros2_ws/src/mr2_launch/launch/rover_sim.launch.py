@@ -21,7 +21,7 @@ def generate_launch_description():
     controller_config_arg = DeclareLaunchArgument(
         "controller_config",
         default_value=PathJoinSubstitution(
-            [FindPackageShare("mr2_rover_description"), "config", "controllers", "rover_sim_controllers.yaml"]
+            [FindPackageShare("mr2_rover_description"), "2026", "controllers", "drive.yaml"]
         ),
         description="Gazebo controller parameter file",
     )

@@ -52,8 +52,8 @@
   - `config/controllers/rover_controllers.yaml`
   - `config/controllers/manipulator_controllers.yaml`
 - launch 구성
-  - `mr2_rover_description/launch/real.launch.py`
-  - `mr2_rover_description/launch/sim.launch.py`
+  - `mr2_launch/launch/real.launch.py`
+  - `mr2_simulation/launch/sim.launch.py`
   - `mr2_launch/launch/rover_real.launch.py`
   - `mr2_launch/launch/rover_sim.launch.py`
 - Gazebo bridge

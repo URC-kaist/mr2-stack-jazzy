@@ -308,14 +308,14 @@ def check_realsense(device_name: str) -> list[CheckResult]:
     return results
 
 
-DEFAULT_MOTOR_CONFIG = REPO_ROOT / "rover/ros2_ws/src/mr2_rover_description/config/hardware/new_rover_motors.yaml"
+DEFAULT_MOTOR_CONFIG = REPO_ROOT / "rover/ros2_ws/src/mr2_rover_description/2027/hardware/devices.yaml"
 STEERING = {1: "steering_fr", 2: "steering_rr", 3: "steering_fl", 4: "steering_rl"}
 DRIVE = {5: "drive_fr", 6: "drive_rr", 7: "drive_fl", 8: "drive_rl"}
 CAN_FRAME = struct.Struct("=IB3x8s")
 CAN_FLAGS = socket.CAN_EFF_FLAG | socket.CAN_RTR_FLAG | socket.CAN_ERR_FLAG
 
 
-def load_motor_config(path: Path) -> tuple[str, dict]:
+def read_device_yaml(path: Path) -> tuple[str, dict]:
     # Import lazily: USB/camera checks and --help do not require PyYAML.
     import yaml
     text = path.read_text()
@@ -325,6 +325,38 @@ def load_motor_config(path: Path) -> tuple[str, dict]:
         raise ValueError(f"{path}: invalid YAML: {exc}") from exc
     if not isinstance(config, dict) or not isinstance(config.get("devices"), dict):
         raise ValueError(f"{path}: expected a devices mapping")
+    return text, config
+
+
+def calibration_path(path: Path, config: dict) -> Path:
+    """Standalone legacy configurations store offsets in the device file itself."""
+    if "steering_calibration" not in config:
+        return path
+    ref = config["steering_calibration"]
+    if not isinstance(ref, str) or not ref or Path(ref).is_absolute():
+        raise ValueError(f"{path}: expected a relative steering_calibration path")
+    return (path.parent / ref).resolve()
+
+
+def load_motor_config(path: Path) -> tuple[str, dict]:
+    text, config = read_device_yaml(path)
+    if "nodes" in config:
+        # The diagnostic CAN filters only support this wiring.
+        expected = {kind: {key.split("_")[1]: node for node, key in mapping.items()}
+                    for kind, mapping in (("steering", STEERING), ("drive", DRIVE))}
+        if config["nodes"] != expected:
+            raise ValueError(f"{path}: CAN IDs differ from the diagnostic wiring")
+    if "steering_calibration" in config:
+        source = calibration_path(path, config)
+        _, calibration = read_device_yaml(source)
+        for key in STEERING.values():
+            offset = calibration["devices"].get(key)
+            device = config["devices"].get(key)
+            if not isinstance(offset, dict) or "zero_offset_rad" not in offset:
+                raise ValueError(f"{source}: missing offset for {key}")
+            if not isinstance(device, dict) or "zero_offset_rad" in device:
+                raise ValueError(f"{path}: missing device or ambiguous offset for {key}")
+            device["zero_offset_rad"] = offset["zero_offset_rad"]
     return text, config
 
 
@@ -733,7 +765,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument("-i", "--iface", default=CAN_IFACE, help="already configured CAN interface (1 Mbps)")
     parser.add_argument("--motor-config", type=Path, default=DEFAULT_MOTOR_CONFIG,
-                        help="same new_rover_motors.yaml passed to the rover launch")
+                        help="same devices.yaml passed to the rover launch")
     parser.add_argument("--timeout", type=float, default=0.3, help="per-query timeout in seconds (0, 10]")
     parser.add_argument("--motors-only", action="store_true", help="skip cameras, GPS, battery and optional modules")
     args = parser.parse_args(argv)

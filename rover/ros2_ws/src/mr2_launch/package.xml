@@ -3,7 +3,7 @@
 <package format="3">
   <name>mr2_launch</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>MR2 vehicle bringup and bench tests</description>
   <maintainer email="gmmyung@kaist.ac.kr">mr2</maintainer>
   <license>MIT</license>
 
@@ -31,6 +31,22 @@
   <exec_depend>ublox_dgnss_node</exec_depend>
   <exec_depend>ublox_nav_sat_fix_hp_node</exec_depend>
   <exec_depend>v4l2_camera</exec_depend>
+
+  <exec_depend>controller_manager</exec_depend>
+  <exec_depend>mr2_can_hardware_interface</exec_depend>
+  <exec_depend>mr2_devices_output_actuator</exec_depend>
+  <exec_depend>mr2_devices_ak_servo</exec_depend>
+  <exec_depend>mr2_devices_gim6010</exec_depend>
+  <exec_depend>mr2_devices_robstride</exec_depend>
+  <exec_depend>mr2_battery_monitor</exec_depend>
+  <exec_depend>joint_state_broadcaster</exec_depend>
+  <exec_depend>position_controllers</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>ros2_control</exec_depend>
+  <exec_depend>ros2_controllers</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>xacro</exec_depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

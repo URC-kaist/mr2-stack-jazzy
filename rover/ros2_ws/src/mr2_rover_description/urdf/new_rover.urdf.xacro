@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<robot name="new_rover" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="$(find mr2_rover_description)/2027/rover.urdf.xacro"/>
+</robot>

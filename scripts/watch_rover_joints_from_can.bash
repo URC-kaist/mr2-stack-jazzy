@@ -7,7 +7,7 @@ Usage:
   scripts/watch_rover_joints_from_can.bash [options]
 
 Capture CAN traffic with can-utils and display rover joint positions estimated
-from raw actuator feedback plus the transmission reductions in rover_can.ros2_control.xacro.
+from raw actuator feedback and the expanded 2026 transmissions. Source the ROS workspace first.
 
 Assumption:
   Start this while the rover is physically at its zero pose. The first feedback
@@ -17,7 +17,7 @@ Options:
   -i, --iface IFACE      CAN interface (default: can0)
   -d, --duration SEC     Capture duration in seconds (default: 5)
   --xacro PATH           ros2_control xacro to parse
-                          default: ../rover/ros2_ws/src/mr2_rover_description/ros2_control/rover_can.ros2_control.xacro
+                          default: ../rover/ros2_ws/src/mr2_rover_description/2026/rover.urdf.xacro
   --raw                  Print matching raw CAN frames after summaries
   -h, --help             Show this help
 
@@ -36,7 +36,7 @@ need_cmd() {
 }
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-default_xacro="${script_dir}/../rover/ros2_ws/src/mr2_rover_description/ros2_control/rover_can.ros2_control.xacro"
+default_xacro="${script_dir}/../rover/ros2_ws/src/mr2_rover_description/2026/rover.urdf.xacro"
 
 iface="can0"
 duration="5"
@@ -96,7 +96,12 @@ if ! ip link show "$iface" >/dev/null 2>&1; then
 fi
 
 tmp="$(mktemp)"
-trap 'rm -f "$tmp"' EXIT
+trap 'rm -f "$tmp" "$tmp.xml"' EXIT
+if [[ "$xacro_path" == "$default_xacro" ]]; then
+  need_cmd xacro
+  xacro "$xacro_path" ros2_control_mode:=real_hardware >"$tmp.xml"
+  xacro_path="$tmp.xml"
+fi
 
 echo "Capturing rover CAN feedback on ${iface} for ${duration}s..."
 echo "Zero reference: first feedback frame seen per actuator"
@@ -227,7 +232,7 @@ while (my $line = <$xfh>) {
   }
   if ($line =~ /<mechanical_reduction>([^<]+)<\/mechanical_reduction>/) {
     my $r = trim($1) + 0.0;
-    if ($cur_trans =~ /four_bar/i) {
+    if ($cur_trans =~ /four_bar|arm_j2_j3/i) {
       if (($last_tag // "") eq "actuator") {
         $fourbar_act_reduction{$last_name} = $r;
       } elsif (($last_tag // "") eq "joint") {
@@ -276,7 +281,7 @@ my (%out, %ak, %period, %raw);
 open my $cfh, "<", $capture or die "Cannot read $capture: $!\n";
 while (my $line = <$cfh>) {
   chomp $line;
-  next unless $line =~ /\(([0-9.]+)\).*?\bcan\d+\s+([0-9A-Fa-f]+)\s+\[(\d+)\]\s+(.*)$/;
+  next unless $line =~ /\(([0-9.]+)\).*?\bv?can\d+\s+([0-9A-Fa-f]+)\s+\[(\d+)\]\s+(.*)$/;
   my ($t, $id_hex, $dlc, $data_text) = ($1 + 0.0, uc($2), $3 + 0, uc($4));
   my $id = hex($id_hex);
   my @b = map { hex($_) } ($data_text =~ /[0-9A-Fa-f]{2}/g);

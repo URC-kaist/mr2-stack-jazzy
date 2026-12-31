@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="mr2_manipulator_ak_can">
+  <xacro:arg name="can_iface" default="can0"/>
+
+  <link name="base_link"/>
+
+  <xacro:include filename="$(find mr2_rover_description)/2026/arm/manipulator.xacro"/>
+  <xacro:include filename="$(find mr2_rover_description)/2026/hardware/arm.xacro"/>
+
+  <xacro:manipulator/>
+
+  <ros2_control name="ArmCanSystem" type="system">
+    <hardware><plugin>mr2_can_hardware_interface/CanHW</plugin></hardware>
+    <xacro:arm_can can_iface="$(arg can_iface)"/>
+  </ros2_control>
+</robot>

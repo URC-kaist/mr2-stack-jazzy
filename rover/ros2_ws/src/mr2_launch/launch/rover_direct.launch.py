@@ -121,16 +121,14 @@ def generate_launch_description():
         default_value=PathJoinSubstitution(
             [
                 FindPackageShare("mr2_rover_description"),
-                "config",
-                "controllers",
-                "new_rover_controllers.yaml",
+                "2027", "controllers", "drive.yaml",
             ]
         ),
         description="Controller manager YAML for the real rover",
     )
     motor_config_arg = DeclareLaunchArgument(
         "motor_config",
-        default_value=PathJoinSubstitution([FindPackageShare("mr2_rover_description"), "config", "hardware", "new_rover_motors.yaml"]),
+        default_value=PathJoinSubstitution([FindPackageShare("mr2_rover_description"), "2027", "hardware", "devices.yaml"]),
         description="Measured GIM mounting zeros and GIM/RS06 conversions",
     )
     headless_arg = DeclareLaunchArgument(

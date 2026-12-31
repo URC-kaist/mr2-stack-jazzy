@@ -32,7 +32,7 @@ JOINT_BY_MOTOR = {
     106: "arm_j6",
 }
 
-# Hardcoded from rover_can.ros2_control.xacro.
+# Hardcoded from 2026/hardware/arm.xacro.
 REDUCTION_BY_MOTOR = {
     101: -2.0,
     102: -50.0,

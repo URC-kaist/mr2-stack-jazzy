@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="training_axis" params="name initial:=0">
+    <joint name="${name}">
+      <command_interface name="position"/>
+      <state_interface name="position"><param name="initial_value">${initial}</param></state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+  </xacro:macro>
+  <xacro:macro name="training_arm_control">
+    <ros2_control name="LegacyArm" type="system">
+      <hardware><plugin>mr2_rover_gazebo/ArmMotors</plugin></hardware>
+      <xacro:training_axis name="arm_j1"/>
+      <xacro:training_axis name="arm_j2"/>
+      <xacro:training_axis name="arm_j3" initial="-0.7853981634"/>
+      <xacro:training_axis name="arm_j4"/>
+      <xacro:training_axis name="arm_j5" initial="2.3561944902"/>
+      <xacro:training_axis name="arm_j6"/>
+      <xacro:training_axis name="arm_gripper"/>
+    </ros2_control>
+  </xacro:macro>
+</robot>

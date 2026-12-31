@@ -12,16 +12,19 @@ setup(
         (f"share/{package_name}", ["package.xml"]),
         (f"share/{package_name}/config", glob("config/*.json") + glob("config/*.yaml")),
         (f"share/{package_name}/launch", glob("launch/*.launch.py")),
+        (f"share/{package_name}/bench", glob("bench/*.yaml") + glob("bench/*.xacro")),
         (f"share/{package_name}/rviz", glob("rviz/*.rviz")),
     ],
     install_requires=["setuptools"],
     zip_safe=True,
     maintainer="mr2",
     maintainer_email="gmmyung@kaist.ac.kr",
-    description="TODO: Package description",
+    description="MR2 vehicle bringup and bench tests",
     license="MIT",
     tests_require=["pytest"],
     entry_points={
-        "console_scripts": [],
+        "console_scripts": [
+            "static_joint_state_publisher = mr2_launch.static_joint_state_publisher:main",
+        ],
     },
 )

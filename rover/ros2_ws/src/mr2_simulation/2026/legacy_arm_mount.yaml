@@ -1,0 +1,6 @@
+# Temporary bracket on the forward end of the V3 deck, relative to base_chassis.
+# Metres and radians. Replace with measured values when a mount is available.
+xyz: [0.14, 0, 0.075]
+rpy: [0, 0, 0]
+# Provisional travel of ONE parallel jaw, in metres.
+jaw_travel_m: 0.050

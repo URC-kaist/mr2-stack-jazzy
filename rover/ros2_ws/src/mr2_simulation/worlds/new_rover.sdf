@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<sdf version="1.11">
+  <world name="empty_world">
+    <physics name="1ms" type="ode">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1</real_time_factor>
+    </physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <light type="directional" name="sun">
+      <pose>0 0 10 0 0 0</pose>
+      <direction>-0.4 0.4 -1</direction>
+      <diffuse>0.88 0.88 0.88 1</diffuse>
+      <cast_shadows>true</cast_shadows>
+    </light>
+    <model name="ground">
+      <static>true</static>
+      <link name="ground">
+        <collision name="floor">
+          <geometry><plane><normal>0 0 1</normal><size>100 100</size></plane></geometry>
+          <surface>
+            <friction>
+              <torsional><coefficient>0.005</coefficient></torsional>
+              <bullet><friction>1.0</friction><friction2>1.0</friction2></bullet>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="floor">
+          <geometry><plane><normal>0 0 1</normal><size>100 100</size></plane></geometry>
+          <material><ambient>0.5 0.53 0.55 1</ambient><diffuse>0.6 0.64 0.66 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>
