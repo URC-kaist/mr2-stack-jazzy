@@ -1,0 +1,2 @@
+# Expected travel reported by the physical 2026 OutputActuator during activation.
+steering_limit_deg: 120.0

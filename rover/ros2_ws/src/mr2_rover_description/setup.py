@@ -20,6 +20,15 @@ for root, _, files in os.walk("meshes"):
             (dest, [os.path.join(root, f) for f in files])
         )
 
+assets = []
+for directory in ("2026", "2027", "common"):
+    for root, _, files in os.walk(directory):
+        # A symlink-install build tree can still contain dangling links after a move.
+        paths = [os.path.join(root, f) for f in sorted(files)]
+        paths = [path for path in paths if os.path.isfile(path)]
+        if paths:
+            assets.append((os.path.join("share", package_name, root), paths))
+
 setup(
     name=package_name,
     version="0.0.0",
@@ -33,6 +42,7 @@ setup(
         (f"share/{package_name}", ["package.xml", "model.config"]),
         *config_data_files,
         *mesh_data_files,
+        *assets,
     ],
     install_requires=["setuptools"],
     zip_safe=True,

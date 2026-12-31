@@ -1,0 +1,3 @@
+# NoFW controllers. The ID order is fixed by the 2026 wiring harness.
+steering: {fl: 3, fr: 1, rl: 4, rr: 2}
+drive: {fl: 7, fr: 5, rl: 8, rr: 6}

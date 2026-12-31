@@ -1,0 +1,5 @@
+# Torque estimates assume RMS current. See NEW_ROVER.md.
+steering:
+  torque_constant_nm_per_rms_a: 4.3  # GIM6010-36 GDZ468H
+drive:
+  torque_constant_nm_per_rms_a: 1.09  # RS06

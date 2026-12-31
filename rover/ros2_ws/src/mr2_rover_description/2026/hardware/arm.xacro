@@ -1,0 +1,192 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="arm_can" params="can_iface">
+      <xacro:property name="zeros" value="${xacro.load_yaml('$(find mr2_rover_description)/2026/calibration/arm.yaml')}"/>
+      <joint name="arm_j1">
+        <command_interface name="position"/>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+        <param name="actuator">motor1</param>
+        <param name="device_plugin">mr2_devices_ak_servo/AkServoDevice</param>
+        <param name="motor_id">101</param>
+        <param name="can_iface">${can_iface}</param>
+        <param name="joint_lower_limit">${arm_j1_lower_limit}</param>
+        <param name="joint_upper_limit">${arm_j1_upper_limit}</param>
+        <param name="origin_offset">${zeros['motor1']}</param>
+      </joint>
+
+      <joint name="arm_j2">
+        <command_interface name="position"/>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+        <param name="actuator">motor2</param>
+        <param name="device_plugin">mr2_devices_ak_servo/AkServoDevice</param>
+        <param name="motor_id">102</param>
+        <param name="can_iface">${can_iface}</param>
+        <param name="joint_lower_limit">${arm_j2_lower_limit}</param>
+        <param name="joint_upper_limit">${arm_j2_upper_limit}</param>
+        <param name="origin_offset">${zeros['motor2']}</param>
+      </joint>
+
+      <joint name="arm_j3">
+        <command_interface name="position"/>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+        <param name="actuator">motor3</param>
+        <param name="device_plugin">mr2_devices_ak_servo/AkServoDevice</param>
+        <param name="motor_id">103</param>
+        <param name="can_iface">${can_iface}</param>
+        <param name="joint_lower_limit">${arm_j3_lower_limit}</param>
+        <param name="joint_upper_limit">${arm_j3_upper_limit}</param>
+        <param name="origin_offset">${zeros['motor3']}</param>
+      </joint>
+
+      <joint name="arm_j4">
+        <command_interface name="position"/>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+        <param name="actuator">motor4</param>
+        <param name="device_plugin">mr2_devices_ak_servo/AkServoDevice</param>
+        <param name="motor_id">104</param>
+        <param name="can_iface">${can_iface}</param>
+        <param name="joint_lower_limit">${arm_j4_lower_limit}</param>
+        <param name="joint_upper_limit">${arm_j4_upper_limit}</param>
+        <param name="origin_offset">${zeros['motor4']}</param>
+      </joint>
+
+      <joint name="arm_j5">
+        <command_interface name="position"/>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+        <param name="actuator">motor5</param>
+        <param name="device_plugin">mr2_devices_ak_servo/AkServoDevice</param>
+        <param name="motor_id">105</param>
+        <param name="can_iface">${can_iface}</param>
+        <param name="joint_lower_limit">${arm_j5_lower_limit}</param>
+        <param name="joint_upper_limit">${arm_j5_upper_limit}</param>
+        <param name="origin_offset">${zeros['motor5']}</param>
+      </joint>
+
+      <joint name="arm_j6">
+        <command_interface name="position"/>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+        <param name="actuator">motor6</param>
+        <param name="device_plugin">mr2_devices_ak_servo/AkServoDevice</param>
+        <param name="motor_id">106</param>
+        <param name="can_iface">${can_iface}</param>
+        <param name="joint_lower_limit">${arm_j6_lower_limit}</param>
+        <param name="joint_upper_limit">${arm_j6_upper_limit}</param>
+        <param name="origin_offset">${zeros['motor6']}</param>
+      </joint>
+
+      <joint name="arm_gripper">
+        <command_interface name="position"/>
+        <state_interface name="position"/>
+        <param name="actuator">gripper_motor</param>
+        <param name="device_plugin">mr2_devices_output_actuator/OutputActuatorDevice</param>
+        <param name="node_id">9</param>
+        <param name="can_iface">${can_iface}</param>
+        <param name="command_channel">angle</param>
+        <param name="desired_profile">DirectInput</param>
+        <param name="require_limits_status">false</param>
+        <param name="joint_lower_limit">${arm_gripper_lower_limit}</param>
+        <param name="joint_upper_limit">${arm_gripper_upper_limit}</param>
+        <param name="auto_arm">true</param>
+      </joint>
+      <transmission name="arm_j1_transmission">
+        <plugin>transmission_interface/SimpleTransmission</plugin>
+        <actuator name="motor1" role="motor1">
+          <command_interface name="position"/>
+          <state_interface name="position"/>
+          <state_interface name="velocity"/>
+          <state_interface name="effort"/>
+        </actuator>
+        <joint name="arm_j1" role="arm_j1">
+          <mechanical_reduction>-2.0</mechanical_reduction>
+        </joint>
+      </transmission>
+
+      <transmission name="arm_j2_j3_transmission">
+        <plugin>transmission_interface/FourBarLinkageTransmission</plugin>
+        <actuator name="motor2" role="motor2">
+          <command_interface name="position"/>
+          <state_interface name="position"/>
+          <state_interface name="velocity"/>
+          <state_interface name="effort"/>
+          <mechanical_reduction>50.0</mechanical_reduction>
+        </actuator>
+        <actuator name="motor3" role="motor3">
+          <command_interface name="position"/>
+          <state_interface name="position"/>
+          <state_interface name="velocity"/>
+          <state_interface name="effort"/>
+          <mechanical_reduction>50.0</mechanical_reduction>
+        </actuator>
+        <joint name="arm_j2" role="arm_j2">
+          <mechanical_reduction>-1.0</mechanical_reduction>
+          <offset>0.0</offset>
+        </joint>
+        <joint name="arm_j3" role="arm_j3">
+          <mechanical_reduction>1.0</mechanical_reduction>
+          <offset>0.0</offset>
+        </joint>
+      </transmission>
+
+      <transmission name="arm_j4_transmission">
+        <plugin>transmission_interface/SimpleTransmission</plugin>
+        <actuator name="motor4" role="motor4">
+          <command_interface name="position"/>
+          <state_interface name="position"/>
+          <state_interface name="velocity"/>
+          <state_interface name="effort"/>
+        </actuator>
+        <joint name="arm_j4" role="arm_j4">
+          <mechanical_reduction>1.0</mechanical_reduction>
+        </joint>
+      </transmission>
+
+      <transmission name="arm_j5_transmission">
+        <plugin>transmission_interface/SimpleTransmission</plugin>
+        <actuator name="motor5" role="motor5">
+          <command_interface name="position"/>
+          <state_interface name="position"/>
+          <state_interface name="velocity"/>
+          <state_interface name="effort"/>
+        </actuator>
+        <joint name="arm_j5" role="arm_j5">
+          <mechanical_reduction>-1.0</mechanical_reduction>
+        </joint>
+      </transmission>
+
+      <transmission name="arm_j6_transmission">
+        <plugin>transmission_interface/SimpleTransmission</plugin>
+        <actuator name="motor6" role="motor6">
+          <command_interface name="position"/>
+          <state_interface name="position"/>
+          <state_interface name="velocity"/>
+          <state_interface name="effort"/>
+        </actuator>
+        <joint name="arm_j6" role="arm_j6">
+          <mechanical_reduction>-1.0</mechanical_reduction>
+        </joint>
+      </transmission>
+
+      <transmission name="arm_gripper_transmission">
+        <plugin>transmission_interface/SimpleTransmission</plugin>
+        <actuator name="gripper_motor" role="gripper_motor">
+          <command_interface name="position"/>
+          <state_interface name="position"/>
+        </actuator>
+        <joint name="arm_gripper" role="arm_gripper">
+          <mechanical_reduction>1.0</mechanical_reduction>
+        </joint>
+      </transmission>
+  </xacro:macro>
+</robot>

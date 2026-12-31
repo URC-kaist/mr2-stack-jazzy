@@ -1,0 +1,7 @@
+# AK origin offsets in radians, indexed by actuator.
+motor1: 0.0
+motor2: 0.0
+motor3: -0.7853981634
+motor4: 0.0
+motor5: 2.3561944902
+motor6: 0.0

@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="$(find mr2_rover_description)/common/can.xacro"/>
+  <xacro:macro name="drive_can" params="can_iface">
+    <xacro:macro name="device" params="corner steering">
+      <xacro:property name="kind" value="${'steering' if steering else 'drive'}"/>
+      <xacro:property name="actuator" value="${kind + '_' + corner}"/>
+      <joint name="${corner}_${'steering' if steering else 'wheel'}_joint">
+        <command_interface name="${'position' if steering else 'velocity'}"/>
+        <state_interface name="position"/>
+        <xacro:unless value="${steering}"><state_interface name="velocity"/></xacro:unless>
+        <param name="actuator">${actuator}</param>
+
+        <param name="device_plugin">mr2_devices_output_actuator/OutputActuatorDevice</param>
+        <param name="node_id">${devices[kind][corner]}</param>
+        <param name="can_iface">${can_iface}</param>
+        <param name="command_channel">${'angle' if steering else 'velocity'}</param>
+        <param name="desired_profile">${'As5600' if steering else 'VelocityOnly'}</param>
+        <xacro:if value="${steering}">
+          <param name="expected_output_min_deg">${-steering_limit_deg}</param>
+          <param name="expected_output_max_deg">${steering_limit_deg}</param>
+        </xacro:if>
+        <param name="auto_arm">true</param>
+      </joint>
+    </xacro:macro>
+    <xacro:device corner="fl" steering="true"/>
+    <xacro:device corner="fr" steering="true"/>
+    <xacro:device corner="rl" steering="true"/>
+    <xacro:device corner="rr" steering="true"/>
+    <xacro:device corner="fl" steering="false"/>
+    <xacro:device corner="fr" steering="false"/>
+    <xacro:device corner="rl" steering="false"/>
+    <xacro:device corner="rr" steering="false"/>
+  </xacro:macro>
+</robot>

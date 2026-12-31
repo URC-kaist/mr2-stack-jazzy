@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
-  <xacro:macro name="swerve_module" params="prefix parent xyz direction wheel_radius:=0.125">
+  <xacro:macro name="swerve_module" params="prefix parent xyz direction wheel_radius">
 
     <!-- local constants -->
     <xacro:property name="steer_limit" value="3.14"/>
@@ -27,6 +27,9 @@
       </collision>
     </link>
 
+    <!-- OBJ coordinates are in cm around an offset 125 mm tire centre.
+         Scale the radial plane about that centre, preserving the hub width. -->
+    <xacro:property name="radial" value="${wheel_radius / 0.125}"/>
     <!-- Wheel link -->
     <link name="${prefix}_wheel">
       <inertial>
@@ -36,9 +39,9 @@
       <visual>
         <geometry>
           <mesh filename="${rover_mesh_prefix}/wheel.obj"
-                scale="${rover_mesh_scale} ${-rover_mesh_scale * direction} ${rover_mesh_scale}"/>
+                scale="${rover_mesh_scale*radial} ${-rover_mesh_scale * direction} ${rover_mesh_scale*radial}"/>
         </geometry>
-	<origin xyz="-0.47931 ${0.3252*direction} 0.348457" rpy="0 0 0"/>
+	<origin xyz="${-0.476931*radial} ${0.3252*direction} ${0.348457*radial}" rpy="0 0 0"/>
       </visual>
       <collision>
         <origin xyz="0 0 0" rpy="1.5708 0 0"/>

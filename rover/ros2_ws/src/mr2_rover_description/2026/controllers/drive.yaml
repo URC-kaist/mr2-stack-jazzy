@@ -1,0 +1,41 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 100
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+      publish_rate: 50
+
+    rover_controller:
+      type: mr2_rover_control/TwistToCommandsController
+
+rover_controller:
+  ros__parameters:
+    wheel_joints:
+      - fl_wheel_joint
+      - fr_wheel_joint
+      - rl_wheel_joint
+      - rr_wheel_joint
+    steering_joints:
+      - fl_steering_joint
+      - fr_steering_joint
+      - rl_steering_joint
+      - rr_steering_joint
+    max_wheel_linear_speed: 0.8  # m/s hard limit per wheel; hardware clamps drive motors near 300 deg/s. (#34)
+    max_steer: 2.356194490192345  # Controller steering range, ±135 degrees
+    steering_error_ratio_deg: 40.0  # v1.0 speed scale vs steering error
+    # cmd_vel slew-rate limits (preserved from controller defaults)
+    rate_limit_linear_x: 1.5   # m/s^2
+    rate_limit_linear_y: 1.5   # m/s^2
+    rate_limit_angular_z: 1.0  # rad/s^2
+    # Wheel odometry masks (order: FL, FR, RL, RR). Use to ignore dead/dummy wheels.
+    odom_wheel_drive_enabled: [true, false, true, true] # XXX: FR false for 2026. 02. 21 incident
+    odom_wheel_steer_enabled: [true, true, true, true]
+    twist_timeout: 0.5
+    odom_publish_rate_hz: 30.0
+    wheel_odom_topic: /wheel_encoder/odometry
+    odom_frame_id: odom
+    base_frame_id: base_link
+    cmd_vel_topic_nominal: /base/cmd_vel
+    cmd_vel_topic_running: /cmd_vel
+    mission_status_topic: /mission_status

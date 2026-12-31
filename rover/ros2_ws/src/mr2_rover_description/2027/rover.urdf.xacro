@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="new_rover">
+  <!-- STEP +Y is forward, -X is left, +Z is up. The rocker axle is z=0.
+       Only the simulation uses the unloaded STEP tire radius. -->
+  <xacro:arg name="can_iface" default="can0"/>
+  <xacro:arg name="motor_config" default="$(find mr2_rover_description)/2027/hardware/devices.yaml"/>
+  <xacro:arg name="ros2_control_mode" default="model"/>
+  <xacro:arg name="enable_manipulator_module" default="false"/>
+  <xacro:arg name="enable_autonomous_module" default="false"/>
+  <xacro:if value="$(arg enable_manipulator_module)">
+    <xacro:property name="unsupported" value="${xacro.fatal('2027 arm hardware is not configured')}" lazy_eval="false"/>
+  </xacro:if>
+  <xacro:property name="mesh_dir" value="package://mr2_rover_description/2027/chassis/meshes"/>
+  <xacro:property name="pivot" value="0.193"/>
+  <xacro:property name="axle_z" value="-0.286"/>
+  <xacro:property name="fork_z" value="-0.041"/>
+  <xacro:property name="width" value="0.090"/>
+  <xacro:property name="config" value="$(find mr2_rover_description)/2027"/>
+  <xacro:property name="geometry" value="${xacro.load_yaml(config + '/chassis/geometry.yaml')['rover_controller']['ros__parameters']}"/>
+  <xacro:property name="cfg" value="${config}/controllers/drive.yaml"/>
+  <xacro:property name="drive" value="${xacro.load_yaml(cfg)['rover_controller']['ros__parameters']}"/>
+  <xacro:property name="device_file" value="${xacro.abs_filename('$(arg motor_config)')}"/>
+  <xacro:property name="wiring" value="${xacro.load_yaml(device_file)}"/>
+  <xacro:property name="devices" value="${wiring['devices']}"/>
+  <!-- Existing stand-alone motor_config overrides contain inline zeros and no node table. -->
+  <xacro:property name="nodes" value="${wiring['nodes'] if 'nodes' in wiring else xacro.load_yaml(config + '/hardware/devices.yaml')['nodes']}"/>
+  <xacro:property name="split_calibration" value="${'steering_calibration' in wiring}"/>
+  <xacro:property name="zeros" value="${xacro.load_yaml(device_file.rsplit('/', 1)[0] + '/' + wiring['steering_calibration'])['devices']}"/>
+  <xacro:property name="spec" value="${xacro.load_yaml(config + '/motors/specifications.yaml')}"/>
+  <xacro:property name="motors" value="${xacro.load_yaml(config + '/motors/limits.yaml')}"/>
+  <xacro:property name="rs" value="${motors['drive']}"/>
+  <xacro:property name="steer_speed" value="${drive['thermal_protection']['max_steering_speed_deg_s'] * pi / 180}"/>
+  <xacro:property name="steer_torque" value="${motors['steering']['iq_limit_a'] * spec['steering']['torque_constant_nm_per_rms_a'] / sqrt(2)}"/>
+  <xacro:property name="drive_kt" value="${spec['drive']['torque_constant_nm_per_rms_a'] / sqrt(2)}"/>
+  <xacro:property name="wheel_torque" value="${min(rs['torque_limit_nm'], drive_kt * rs['current_limit_a'])}"/>
+  <xacro:property name="wheel_speed" value="${drive['max_wheel_linear_speed'] / geometry['wheel_radius']}"/>
+  <!-- Keep the V3 CAD envelope separate from the calibrated rolling radius. -->
+  <xacro:property name="radius" value="0.167"/>
+  <xacro:property name="half_base" value="${geometry['wheel_base']/2}"/>
+  <xacro:property name="half_track" value="${geometry['track_width']/2}"/>
+
+  <xacro:include filename="chassis/base.xacro"/>
+  <xacro:if value="${'$(arg ros2_control_mode)' == 'real_hardware'}">
+    <xacro:include filename="hardware/can.xacro"/>
+    <xacro:rover_can_ros2_control name="RoverCanSystem" can_iface="$(arg can_iface)" enable_manipulator_module="false"/>
+  </xacro:if>
+</robot>

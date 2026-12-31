@@ -1,0 +1,14 @@
+# Output-shaft units. Persistent limits read back on 2026-11-26.
+# Torque estimates use a sinusoidal peak-current convention. See NEW_ROVER.md.
+steering:
+  iq_limit_a: 5.5
+drive:
+  torque_limit_nm: 36.0  # RS06 0x700B, independent of CAN telemetry scaling
+  current_limit_a: 16.0  # 0x7018
+  acceleration_rad_s2: 12.0  # 0x7022 velocity mode
+  velocity_kp: 6.0  # 0x701F
+  velocity_ki: 0.02  # 0x7020
+# Provisional J1 model limits. No hardware measurements are available.
+rail:
+  speed_m_s: 0.10
+  force_n: 150

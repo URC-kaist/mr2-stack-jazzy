@@ -14,7 +14,7 @@
   <xacro:property name="can_iface_value" value="$(arg can_iface)"/>
   <xacro:property name="enable_manipulator_module_value" value="$(arg enable_manipulator_module)"/>
   <xacro:property name="enable_autonomous_module_value" value="$(arg enable_autonomous_module)"/>
-  <xacro:property name="rover_mesh_prefix" value="file://$(find mr2_rover_description)/meshes/rover"/>
+  <xacro:property name="rover_mesh_prefix" value="file://$(find mr2_rover_description)/2026/chassis/meshes"/>
   <xacro:property name="rover_mesh_scale" value="0.01"/>
   <material name="Rubber">
     <color rgba="0.05 0.05 0.05 1.0"/>
@@ -22,7 +22,7 @@
 
   <!-- Include component macros -->
   <xacro:include filename="$(find mr2_rover_description)/urdf/rover_base.xacro"/>
-  <xacro:include filename="$(find mr2_rover_description)/urdf/swerve_module.xacro"/>
+  <xacro:include filename="$(find mr2_rover_description)/2026/chassis/swerve.xacro"/>
   <xacro:include filename="$(find mr2_rover_description)/urdf/manipulator.xacro"/>
   <xacro:include filename="$(find mr2_rover_description)/ros2_control/rover_can.ros2_control.xacro"/>
   <xacro:include filename="$(find mr2_rover_description)/ros2_control/rover_gazebo.ros2_control.xacro"/>

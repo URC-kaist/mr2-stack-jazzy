@@ -1,0 +1,10 @@
+# GIM mounting offsets in radians. Null denotes an unmeasured wheel.
+devices:
+  steering_fr:
+    zero_offset_rad: -2.3581119661772019
+  steering_rr:
+    zero_offset_rad: -1.1723448171416013
+  steering_fl:
+    zero_offset_rad: -2.2300245703887507
+  steering_rl:
+    zero_offset_rad: -0.62241270468459886

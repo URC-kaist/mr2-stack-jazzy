@@ -1,0 +1,94 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="cad" params="part color roll:=0">
+    <visual>
+      <origin rpy="${roll} 0 0"/>
+      <geometry><mesh filename="${mesh_dir}/${part}.stl"/></geometry>
+      <material name="${part}"><color rgba="${color} 1"/></material>
+    </visual>
+  </xacro:macro>
+  <!-- Inertial and contact parameters are estimates for simulation. -->
+  <xacro:include filename="$(find mr2_rover_description)/common/inertia.xacro"/>
+  <link name="base_link"/>
+  <link name="base_chassis">
+    <xacro:cad part="body" color="0.82 0.85 0.88"/>
+    <xacro:inertia xyz="0.055 0 -0.01" mass="15" xx="0.23" yy="0.26" zz="0.43"/>
+    <collision>
+      <origin xyz="0.0835 0 -0.0075"/>
+      <geometry><box size="0.427 0.396 0.125"/></geometry>
+    </collision>
+  </link>
+  <joint name="base_link_to_chassis" type="fixed">
+    <parent link="base_link"/>
+    <child link="base_chassis"/>
+  </joint>
+
+  <xacro:macro name="corner" params="prefix side sign end">
+    <joint name="${prefix}_steering_joint" type="revolute">
+      <parent link="${side}_rocker"/>
+      <child link="${prefix}_mount"/>
+      <origin xyz="${end*half_base} ${sign*(half_track-pivot)} ${fork_z}"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${-drive['max_steer']}" upper="${drive['max_steer']}" velocity="${steer_speed}" effort="${steer_torque}"/>
+    </joint>
+    <link name="${prefix}_mount">
+      <xacro:cad part="${prefix}_fork" color="0.95 0.47 0.08"/>
+      <xacro:inertia xyz="0 ${-0.065*sign} -0.176" mass="1.8" xx="0.014" yy="0.013" zz="0.004"/>
+      <collision>
+        <origin xyz="0 ${-0.102*sign} -0.124"/>
+        <geometry><box size="0.056 0.042 0.235"/></geometry>
+      </collision>
+    </link>
+    <joint name="${prefix}_wheel_joint" type="continuous">
+      <parent link="${prefix}_mount"/>
+      <child link="${prefix}_wheel"/>
+      <origin xyz="0 0 ${axle_z-fork_z}"/>
+      <axis xyz="0 1 0"/>
+      <limit effort="${wheel_torque}" velocity="${wheel_speed}"/>
+    </joint>
+    <link name="${prefix}_wheel">
+      <!-- V3 wheel Z is the axle. Centre the width on the drive joint and
+           face the same side inboard on both sides of the chassis. -->
+      <xacro:property name="wheel_roll" value="${0 if sign > 0 else pi}"/>
+      <xacro:cad part="tire" color="0.095 0.108 0.12" roll="${wheel_roll}"/>
+      <xacro:cad part="holders" color="0.71 0.72 0.74" roll="${wheel_roll}"/>
+      <xacro:cad part="${side}_hub" color="0.47 0.52 0.57"/>
+      <xacro:inertia xyz="0 0 0" mass="2.0" xx="0.023107" yy="0.043514" zz="0.023107"/>
+      <collision>
+        <origin rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${radius}" length="${width}"/></geometry>
+      </collision>
+    </link>
+
+  </xacro:macro>
+
+  <xacro:macro name="leg" params="side sign suffix">
+    <joint name="${side}_rocker_joint" type="revolute">
+      <parent link="base_chassis"/>
+      <child link="${side}_rocker"/>
+      <origin xyz="0 ${sign*pivot} 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="-0.61" upper="0.61" effort="200" velocity="4"/>
+      <dynamics damping="1.0" friction="0.0"/>
+      <xacro:if value="${sign &lt; 0}">
+        <mimic joint="left_rocker_joint" multiplier="-1" offset="0"/>
+      </xacro:if>
+    </joint>
+    <link name="${side}_rocker">
+      <xacro:cad part="${side}_leg" color="0.26 0.32 0.38"/>
+      <xacro:inertia xyz="0 ${sign*0.137} 0" mass="3.2" xx="0.019" yy="0.42" zz="0.437"/>
+      <collision>
+        <origin xyz="0.24 ${sign*0.124} 0" rpy="0 0 ${sign*0.349066}"/>
+        <geometry><box size="0.52 0.05 0.05"/></geometry>
+      </collision>
+      <collision>
+        <origin xyz="-0.24 ${sign*0.124} 0" rpy="0 0 ${-sign*0.349066}"/>
+        <geometry><box size="0.52 0.05 0.05"/></geometry>
+      </collision>
+    </link>
+    <xacro:corner prefix="f${suffix}" side="${side}" sign="${sign}" end="1"/>
+    <xacro:corner prefix="r${suffix}" side="${side}" sign="${sign}" end="-1"/>
+  </xacro:macro>
+  <xacro:leg side="left" sign="1" suffix="l"/>
+  <xacro:leg side="right" sign="-1" suffix="r"/>
+</robot>

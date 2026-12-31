@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="rover">
+  <xacro:property name="config" value="$(find mr2_rover_description)/2026"/>
+  <xacro:property name="geometry" value="${xacro.load_yaml(config + '/chassis/geometry.yaml')['rover_controller']['ros__parameters']}"/>
+  <xacro:arg name="motor_config" default="$(find mr2_rover_description)/2026/hardware/devices.yaml"/>
+  <xacro:property name="devices" value="${xacro.load_yaml('$(arg motor_config)')}"/>
+  <xacro:property name="limits" value="${xacro.load_yaml(config + '/motors/limits.yaml')}"/>
+  <xacro:property name="steering_limit_deg" value="${devices.get('steering_limit_deg', limits['steering_limit_deg'])}"/>
+  <xacro:arg name="training" default="false"/>
+  <xacro:arg name="can_iface" default="can0"/>
+  <xacro:arg name="ros2_control_mode" default="model"/>
+  <xacro:arg name="enable_manipulator_module" default="true"/>
+  <xacro:arg name="enable_autonomous_module" default="true"/>
+  <xacro:property name="ros2_control_mode_value" value="$(arg ros2_control_mode)"/>
+  <xacro:property name="enable_manipulator_module_value" value="$(arg enable_manipulator_module)"/>
+  <xacro:property name="enable_autonomous_module_value" value="$(arg enable_autonomous_module)"/>
+  <xacro:property name="rover_mesh_prefix" value="file://$(find mr2_rover_description)/2026/chassis/meshes"/>
+  <xacro:property name="rover_mesh_scale" value="0.01"/>
+  <material name="Rubber">
+    <color rgba="0.05 0.05 0.05 1.0"/>
+  </material>
+
+
+  <xacro:include filename="chassis/base.xacro"/>
+  <xacro:include filename="chassis/swerve.xacro"/>
+  <xacro:include filename="arm/manipulator.xacro"/>
+  <xacro:include filename="hardware/arm.xacro"/>
+  <xacro:include filename="hardware/can.xacro"/>
+  <xacro:property name="body_width" value="0.491"/>
+  <xacro:rover_base width="${body_width}" enable_autonomous_module="${enable_autonomous_module_value}"/>
+  <xacro:macro name="module" params="prefix side end sign">
+    <xacro:swerve_module prefix="${prefix}" parent="${side}_rocker"
+        xyz="${end*geometry['wheel_base']/2} ${sign*(geometry['track_width']-body_width)/2} -0.18"
+        direction="${-sign}" wheel_radius="${geometry['wheel_radius']}"/>
+  </xacro:macro>
+  <xacro:module prefix="fr" side="right" end="1" sign="-1"/>
+  <xacro:module prefix="fl" side="left" end="1" sign="1"/>
+  <xacro:module prefix="rr" side="right" end="-1" sign="-1"/>
+  <xacro:module prefix="rl" side="left" end="-1" sign="1"/>
+  <xacro:if value="${enable_manipulator_module_value}">
+    <xacro:manipulator training="$(arg training)"/>
+  </xacro:if>
+  <xacro:if value="${ros2_control_mode_value == 'real_hardware'}">
+    <xacro:rover_can_ros2_control name="RoverCanSystem" can_iface="$(arg can_iface)" enable_manipulator_module="${enable_manipulator_module_value}"/>
+  </xacro:if>
+</robot>
