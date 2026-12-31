@@ -37,17 +37,19 @@ class World:
     """Use velocity commands on steering and 2026 wheels, torque on 2027
     wheels, and position targets on arm joints. Names and units follow URDF.
     """
-    def __init__(self, urdf, year, arm, *, lander=False, cameras=()):
+    def __init__(self, urdf, year, arm, *, lander=True, cameras=()):
         scene = make_scene()
         initial, speeds = rover(scene, urdf, year, arm, cameras)
         if lander:
-            raise NotImplementedError("Equipment station not loaded")
+            from .station import Mechanisms, station
+            station(scene)
         assets = render_assets(scene)
         self.model = m = mj.MjModel.from_xml_string(ET.tostring(scene, encoding="unicode"), assets)
         self.data = d = mj.MjData(m)
         mj.mj_forward(m, d)
         tire = m.geom("fl_wheel_collision_0")
         m.qpos0[2] += tire.size[0] - d.geom(tire.id).xpos[2]
+        self._mechanisms = Mechanisms(m, d) if lander else None
         self._initial = initial
         self._axes = {m.actuator(i).name: i for i in range(m.nu)}
         self._servos = [(self._axes[name], speed*m.opt.timestep) for name, speed in speeds.items()]
@@ -57,6 +59,9 @@ class World:
 
     def reset(self):
         mj.mj_resetData(self.model, self.data)
+        if self._mechanisms:
+            self._mechanisms.reset()
+            self.keyboard = self._mechanisms.keyboard
         self._target.fill(0)
         for name, value in self._initial.items():
             self.data.joint(name).qpos[0] = value
@@ -78,4 +83,6 @@ class World:
             d.ctrl[i] += max(-delta, min(delta, self._target[i]-d.ctrl[i]))
         if self._dofs:
             d.qfrc_applied[self._dofs] = d.qfrc_bias[self._dofs]
+        if self._mechanisms:
+            self._mechanisms.update()
         mj.mj_step(m, d)
