@@ -1,0 +1,456 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="manipulator_465_385">
+  <link name="arm_base_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://mr2_rover_description/2027/arm/meshes/base_link.stl" />
+      </geometry>
+      <material name="base_link_color">
+        <color rgba="0.25 0.28 0.32 1" />
+      </material>
+    </visual>
+    <inertial>
+      <origin xyz="2.28983499e-16 -0.0035 7.77156117e-16" rpy="0 0 0" />
+      <mass value="1.3" />
+      <inertia ixx="0.00192857708" iyy="0.00175493344" izz="0.00192851053" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <collision>
+      <origin xyz="0 0 0" rpy="1.57079633 0 0" />
+      <geometry>
+        <cylinder radius="0.045" length="0.099" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="link1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://mr2_rover_description/2027/arm/meshes/link1.stl" />
+      </geometry>
+      <material name="link1_color">
+        <color rgba="0.69 0.73 0.78 1" />
+      </material>
+    </visual>
+    <inertial>
+      <origin xyz="0.0425036645 4.51028104e-17 0.31342031" rpy="0 0 0" />
+      <mass value="2.0" />
+      <inertia ixx="0.0877154542" iyy="0.0907469526" izz="0.00717558173" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <collision>
+      <origin xyz="0 0 0.3065" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.036" length="0.465" />
+      </geometry>
+    </collision>
+    <collision>
+      <origin xyz="0.0425 0 0.584" rpy="0 0 0" />
+      <geometry>
+        <box size="0.151 0.112 0.143" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="link2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://mr2_rover_description/2027/arm/meshes/link2.stl" />
+      </geometry>
+      <material name="link2_color">
+        <color rgba="0.69 0.73 0.78 1" />
+      </material>
+    </visual>
+    <inertial>
+      <origin xyz="3.46944695e-18 -4.16333634e-17 0.24958392" rpy="0 0 0" />
+      <mass value="1.6" />
+      <inertia ixx="0.0476560132" iyy="0.0473619463" izz="0.00245319967" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <collision>
+      <origin xyz="0 0 0.2665" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.035" length="0.385" />
+      </geometry>
+    </collision>
+    <collision>
+      <origin xyz="0 0 0.46" rpy="0 0 0" />
+      <geometry>
+        <box size="0.08 0.08 0.12" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="wrist_pitch_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://mr2_rover_description/2027/arm/meshes/wrist_pitch_link.stl" />
+      </geometry>
+      <material name="wrist_pitch_link_color">
+        <color rgba="0.42 0.47 0.53 1" />
+      </material>
+    </visual>
+    <inertial>
+      <origin xyz="-1.03521227e-07 -0.0015 0.0282535542" rpy="0 0 0" />
+      <mass value="0.85" />
+      <inertia ixx="0.00186144519" iyy="0.00175371006" izz="0.00101440656" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <collision>
+      <origin xyz="-1.03521227e-07 -0.0015 0.0282535542" rpy="0 0 0" />
+      <geometry>
+        <box size="0.0800002098 0.0890000009 0.135492532" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="gripper_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://mr2_rover_description/2027/arm/meshes/gripper_link.stl" />
+      </geometry>
+      <material name="gripper_link_color">
+        <color rgba="0.30 0.35 0.4 1" />
+      </material>
+    </visual>
+    <inertial>
+      <origin xyz="0.000466680495 0.000243078288 0.0452752603" rpy="0 0 0" />
+      <mass value="0.85" />
+      <inertia ixx="0.00369777409" iyy="0.00107452714" izz="0.00350581978" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <collision>
+      <origin xyz="0 0 0.037" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.036" length="0.074" />
+      </geometry>
+    </collision>
+    <collision>
+      <origin xyz="0 0 0.083" rpy="0 0 0" />
+      <geometry>
+        <box size="0.03 0.2 0.02" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="gripper_crank">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://mr2_rover_description/2027/arm/meshes/gripper_crank.stl" />
+      </geometry>
+      <material name="gripper_crank_color">
+        <color rgba="0.68 0.73 0.76 1" />
+      </material>
+    </visual>
+    <inertial>
+      <origin xyz="2.89744424e-08 -2.17116851e-08 0.00450001998" rpy="0 0 0" />
+      <mass value="0.09" />
+      <inertia ixx="1.03148009e-05" iyy="6.29678896e-05" izz="7.20676905e-05" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+  </link>
+  <link name="left_finger">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://mr2_rover_description/2027/arm/meshes/left_finger.stl" />
+      </geometry>
+      <material name="left_finger_color">
+        <color rgba="0.32 0.47 0.57 1" />
+      </material>
+    </visual>
+    <inertial>
+      <origin xyz="0.00750032875 -0.000449921905 0.0744998202" rpy="0 0 0" />
+      <mass value="0.12" />
+      <inertia ixx="0.0002052509" iyy="0.00020477" izz="2.36009003e-05" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <!-- Slider, pivot lug and shaft in the local finger frame. -->
+    <collision name="left_slider">
+      <origin xyz="0.011 -0.00045 0.013" rpy="0 0 0" />
+      <geometry>
+        <box size="0.0265 0.0347 0.01" />
+      </geometry>
+    </collision>
+    <collision name="left_lug">
+      <origin xyz="-0.00325 0.0041 0.013" rpy="0 0 0" />
+      <geometry>
+        <box size="0.0125 0.0122 0.016" />
+      </geometry>
+    </collision>
+    <collision name="left_plate">
+      <origin xyz="0.011 -0.00055 0.0195" rpy="0 0 0" />
+      <geometry>
+        <box size="0.027 0.0219 0.003" />
+      </geometry>
+    </collision>
+    <collision name="left_shaft">
+      <origin xyz="0.011 -0.0045 0.0725" rpy="0 0 0" />
+      <geometry>
+        <box size="0.011 0.014 0.103" />
+      </geometry>
+    </collision>
+    <!-- The back recedes 7 mm over the final 20 mm. -->
+    <collision name="left_tip">
+      <origin xyz="0.011 -0.001 0.134" rpy="0 0 0" />
+      <geometry>
+        <box size="0.011 0.007 0.02" />
+      </geometry>
+    </collision>
+    <collision name="left_taper">
+      <origin xyz="0.011 -0.00493246 0.132926361" rpy="-0.336674819 0 0" />
+      <geometry>
+        <box size="0.011 0.0065 0.02118962" />
+      </geometry>
+    </collision>
+    <!-- Keep the 17 mm wide, 6 mm deep channel open between the rails. -->
+    <collision name="left_pad">
+      <origin xyz="0.011 0.0035 0.1075" rpy="0 0 0" />
+      <geometry>
+        <box size="0.021 0.002 0.073" />
+      </geometry>
+    </collision>
+    <collision name="left_rail_a">
+      <origin xyz="0.001 0.0075 0.1075" rpy="0 0 0" />
+      <geometry>
+        <box size="0.003 0.006 0.073" />
+      </geometry>
+    </collision>
+    <collision name="left_rail_b">
+      <origin xyz="0.021 0.0075 0.1075" rpy="0 0 0" />
+      <geometry>
+        <box size="0.003 0.006 0.073" />
+      </geometry>
+    </collision>
+    <collision name="left_clip_a_proximal">
+      <origin xyz="0.00425 0 0.084" rpy="0 0 0" />
+      <geometry>
+        <box size="0.0015 0.005 0.026" />
+      </geometry>
+    </collision>
+    <collision name="left_clip_a_distal">
+      <origin xyz="0.00425 0 0.1265" rpy="0 0 0" />
+      <geometry>
+        <box size="0.0015 0.005 0.035" />
+      </geometry>
+    </collision>
+    <collision name="left_clip_b_proximal">
+      <origin xyz="0.01775 0 0.084" rpy="0 0 0" />
+      <geometry>
+        <box size="0.0015 0.005 0.026" />
+      </geometry>
+    </collision>
+    <collision name="left_clip_b_distal">
+      <origin xyz="0.01775 0 0.1265" rpy="0 0 0" />
+      <geometry>
+        <box size="0.0015 0.005 0.035" />
+      </geometry>
+    </collision>
+  </link>
+  <!-- Printed pad re-seated parallel to the shaft, matching the left finger. -->
+  <link name="right_finger">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://mr2_rover_description/2027/arm/meshes/right_finger.stl" />
+      </geometry>
+      <material name="right_finger_color">
+        <color rgba="0.32 0.47 0.57 1" />
+      </material>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0074996708 0.000450078095 0.0744998202" rpy="0 0 0" />
+      <mass value="0.12" />
+      <inertia ixx="0.0002052509" iyy="0.00020477" izz="2.36009003e-05" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <!-- Slider, pivot lug and shaft in the local finger frame. -->
+    <collision name="right_slider">
+      <origin xyz="-0.011 0.00045 0.013" rpy="0 0 0" />
+      <geometry>
+        <box size="0.0265 0.0347 0.01" />
+      </geometry>
+    </collision>
+    <collision name="right_lug">
+      <origin xyz="0.00325 -0.0041 0.013" rpy="0 0 0" />
+      <geometry>
+        <box size="0.0125 0.0122 0.016" />
+      </geometry>
+    </collision>
+    <collision name="right_plate">
+      <origin xyz="-0.011 0.00055 0.0195" rpy="0 0 0" />
+      <geometry>
+        <box size="0.027 0.0219 0.003" />
+      </geometry>
+    </collision>
+    <collision name="right_shaft">
+      <origin xyz="-0.011 0.0045 0.0725" rpy="0 0 0" />
+      <geometry>
+        <box size="0.011 0.014 0.103" />
+      </geometry>
+    </collision>
+    <!-- The back recedes 7 mm over the final 20 mm. -->
+    <collision name="right_tip">
+      <origin xyz="-0.011 0.001 0.134" rpy="0 0 0" />
+      <geometry>
+        <box size="0.011 0.007 0.02" />
+      </geometry>
+    </collision>
+    <collision name="right_taper">
+      <origin xyz="-0.011 0.00493246 0.132926361" rpy="0.336674819 0 0" />
+      <geometry>
+        <box size="0.011 0.0065 0.02118962" />
+      </geometry>
+    </collision>
+    <!-- Keep the 17 mm wide, 6 mm deep channel open between the rails. -->
+    <collision name="right_pad">
+      <origin xyz="-0.011 -0.0035 0.1075" rpy="0 0 0" />
+      <geometry>
+        <box size="0.021 0.002 0.073" />
+      </geometry>
+    </collision>
+    <collision name="right_rail_a">
+      <origin xyz="-0.001 -0.0075 0.1075" rpy="0 0 0" />
+      <geometry>
+        <box size="0.003 0.006 0.073" />
+      </geometry>
+    </collision>
+    <collision name="right_rail_b">
+      <origin xyz="-0.021 -0.0075 0.1075" rpy="0 0 0" />
+      <geometry>
+        <box size="0.003 0.006 0.073" />
+      </geometry>
+    </collision>
+    <collision name="right_clip_a_proximal">
+      <origin xyz="-0.00425 0 0.084" rpy="0 0 0" />
+      <geometry>
+        <box size="0.0015 0.005 0.026" />
+      </geometry>
+    </collision>
+    <collision name="right_clip_a_distal">
+      <origin xyz="-0.00425 0 0.1265" rpy="0 0 0" />
+      <geometry>
+        <box size="0.0015 0.005 0.035" />
+      </geometry>
+    </collision>
+    <collision name="right_clip_b_proximal">
+      <origin xyz="-0.01775 0 0.084" rpy="0 0 0" />
+      <geometry>
+        <box size="0.0015 0.005 0.026" />
+      </geometry>
+    </collision>
+    <collision name="right_clip_b_distal">
+      <origin xyz="-0.01775 0 0.1265" rpy="0 0 0" />
+      <geometry>
+        <box size="0.0015 0.005 0.035" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="left_connecting_rod">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://mr2_rover_description/2027/arm/meshes/left_connecting_rod.stl" />
+      </geometry>
+      <material name="left_connecting_rod_color">
+        <color rgba="0.66 0.70 0.74 1" />
+      </material>
+    </visual>
+    <inertial>
+      <origin xyz="0.0150528663 -0.0139133752 0.00249982019" rpy="0 0 0" />
+      <mass value="0.035" />
+      <inertia ixx="4.03423968e-06" iyy="4.52779081e-06" izz="8.41619715e-06" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+  </link>
+  <link name="right_connecting_rod">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://mr2_rover_description/2027/arm/meshes/right_connecting_rod.stl" />
+      </geometry>
+      <material name="right_connecting_rod_color">
+        <color rgba="0.66 0.70 0.74 1" />
+      </material>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0150532083 0.0139135317 0.00249982019" rpy="0 0 0" />
+      <mass value="0.035" />
+      <inertia ixx="4.03423968e-06" iyy="4.52779081e-06" izz="8.41619715e-06" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+  </link>
+  <link name="tool0" />
+  <joint name="J2" type="revolute">
+    <parent link="arm_base_link" />
+    <child link="link1" />
+    <origin xyz="0 0 0" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="-3.141592653589793" upper="3.141592653589793" effort="40" velocity="2" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <joint name="J3" type="revolute">
+    <parent link="link1" />
+    <child link="link2" />
+    <origin xyz="0.085 0 0.626841" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="-3.141592653589793" upper="3.141592653589793" effort="40" velocity="2" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <joint name="J4" type="revolute">
+    <parent link="link2" />
+    <child link="wrist_pitch_link" />
+    <origin xyz="0 0 0.504204" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="-3.141592653589793" upper="3.141592653589793" effort="20" velocity="2" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <joint name="J5" type="revolute">
+    <parent link="wrist_pitch_link" />
+    <child link="gripper_link" />
+    <origin xyz="-1.4e-05 -0.001524 0.0965" rpy="0 0 0" />
+    <axis xyz="0 0 1" />
+    <limit effort="10" velocity="2" lower="-3.14159265359" upper="3.14159265359" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <joint name="J6" type="revolute">
+    <parent link="gripper_link" />
+    <child link="gripper_crank" />
+    <origin xyz="0.0001013 0.0002431 0.0694998" rpy="0 0 0" />
+    <axis xyz="0 0 1" />
+    <limit lower="0" upper="1.5707963267948966" effort="5" velocity="1" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <joint name="left_jaw_slide" type="prismatic">
+    <parent link="gripper_link" />
+    <child link="left_finger" />
+    <origin xyz="-0.010899 -0.016957 0.07855" rpy="0 0 0" />
+    <axis xyz="0 -1 0" />
+    <limit lower="0" upper="0.046482423707873664" effort="100" velocity="0.1" />
+    <mimic joint="J6" multiplier="0.02959163" offset="0" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <joint name="left_rod_pivot" type="revolute">
+    <parent link="gripper_crank" />
+    <child link="left_connecting_rod" />
+    <origin xyz="-0.0410943 0.0106419 0.0090502" rpy="0 0 0" />
+    <axis xyz="0 0 1" />
+    <limit lower="-0.9703991767370044" upper="0.717775303498312" effort="5" velocity="5" />
+    <mimic joint="J6" multiplier="-0.617775303" offset="0" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <joint name="right_jaw_slide" type="prismatic">
+    <parent link="gripper_link" />
+    <child link="right_finger" />
+    <origin xyz="0.011101 0.017443 0.07855" rpy="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="0" upper="0.04648211206188243" effort="100" velocity="0.1" />
+    <mimic joint="J6" multiplier="0.0295914316" offset="0" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <joint name="right_rod_pivot" type="revolute">
+    <parent link="gripper_crank" />
+    <child link="right_connecting_rod" />
+    <origin xyz="0.0410947 -0.0106421 0.0090502" rpy="0 0 0" />
+    <axis xyz="0 0 1" />
+    <limit lower="-0.970387893706989" upper="0.7177681201063141" effort="5" velocity="5" />
+    <mimic joint="J6" multiplier="-0.61776812" offset="0" />
+    <dynamics damping="0.02" friction="0" />
+  </joint>
+  <joint name="tcp_fixed" type="fixed">
+    <parent link="gripper_link" />
+    <child link="tool0" />
+    <origin xyz="0.0001013 0.0002431 0.22255" rpy="0 0 0" />
+  </joint>
+</robot>

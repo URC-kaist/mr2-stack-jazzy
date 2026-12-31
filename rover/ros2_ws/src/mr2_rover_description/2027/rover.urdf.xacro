@@ -10,6 +10,7 @@
   <xacro:if value="$(arg enable_manipulator_module)">
     <xacro:property name="unsupported" value="${xacro.fatal('2027 arm hardware is not configured')}" lazy_eval="false"/>
   </xacro:if>
+  <xacro:arg name="training_arm" default="none"/>
   <xacro:property name="mesh_dir" value="package://mr2_rover_description/2027/chassis/meshes"/>
   <xacro:property name="pivot" value="0.193"/>
   <xacro:property name="axle_z" value="-0.286"/>
@@ -40,6 +41,9 @@
   <xacro:property name="half_track" value="${geometry['track_width']/2}"/>
 
   <xacro:include filename="chassis/base.xacro"/>
+  <xacro:if value="${'$(arg training_arm)' == '2027' and '$(arg ros2_control_mode)' != 'real_hardware'}">
+    <xacro:include filename="arm/rail.xacro"/>
+  </xacro:if>
   <xacro:if value="${'$(arg ros2_control_mode)' == 'real_hardware'}">
     <xacro:include filename="hardware/can.xacro"/>
     <xacro:rover_can_ros2_control name="RoverCanSystem" can_iface="$(arg can_iface)" enable_manipulator_module="false"/>

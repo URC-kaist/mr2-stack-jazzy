@@ -1,0 +1,61 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="manipulator.urdf"/>
+  <xacro:property name="mount" value="${xacro.load_yaml(config + '/arm/geometry.yaml')}"/>
+  <xacro:property name="deck" value="${mount['deck_xyz']}"/>
+  <xacro:property name="length_y" value="${mount['rail_length']}"/>
+  <xacro:property name="travel" value="${mount['half_travel']}"/>
+  <!-- 110 mm carriage, 10 mm end blocks. -->
+  <xacro:if value="${travel &lt;= 0 or travel + 0.065 > length_y/2}">
+    <xacro:property name="invalid" value="${xacro.fatal('J1 carriage exceeds rail clearance')}" lazy_eval="false"/>
+  </xacro:if>
+  <xacro:macro name="stage_box" params="xyz size color">
+    <visual>
+      <origin xyz="${xyz}"/>
+      <geometry><box size="${size}"/></geometry>
+      <material name=""><color rgba="${color} 1"/></material>
+    </visual>
+    <collision><origin xyz="${xyz}"/><geometry><box size="${size}"/></geometry></collision>
+  </xacro:macro>
+  <joint name="arm_rail_mount" type="fixed">
+    <parent link="base_chassis"/><child link="arm_rail"/>
+    <origin xyz="${deck[0]} ${deck[1]} ${deck[2]}"/>
+  </joint>
+  <link name="arm_rail">
+    <xacro:inertia xyz="0 0 0.012" mass="1.2" xx="0.0146" yy="0.0017" zz="0.016"/>
+    <xacro:stage_box xyz="0 0 0.005" size="0.125 ${length_y} 0.010" color="0.22 0.31 0.39"/>
+    <xacro:macro name="rail_end" params="sign">
+      <xacro:stage_box xyz="0 ${sign*(length_y/2-0.005)} 0.023" size="0.125 0.010 0.026" color="0.36 0.43 0.49"/>
+    </xacro:macro>
+    <xacro:rail_end sign="1"/><xacro:rail_end sign="-1"/>
+    <xacro:macro name="rail_rod" params="x radius">
+      <visual>
+        <origin xyz="${x} 0 0.023" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${radius}" length="${length_y-0.020}"/></geometry>
+        <material name=""><color rgba="0.70 0.76 0.82 1"/></material>
+      </visual>
+    </xacro:macro>
+    <xacro:rail_rod x="-0.043" radius="0.006"/>
+    <xacro:rail_rod x="0" radius="0.008"/>
+    <xacro:rail_rod x="0.043" radius="0.006"/>
+    <collision><origin xyz="0 0 0.023"/><geometry><box size="0.098 ${length_y-0.02} 0.016"/></geometry></collision>
+  </link>
+  <joint name="J1" type="prismatic">
+    <parent link="arm_rail"/><child link="arm_carriage"/>
+    <origin xyz="0 0 0.038"/><axis xyz="0 1 0"/>
+    <limit lower="${-travel}" upper="${travel}" velocity="${motors['rail']['speed_m_s']}" effort="${motors['rail']['force_n']}"/>
+    <dynamics damping="3.0"/>
+  </joint>
+  <link name="arm_carriage">
+    <xacro:inertia xyz="0 0 0" mass="0.45" xx="0.00046" yy="0.00055" zz="0.001"/>
+    <!-- Recess for the 90 mm shoulder. Only the fixed housing touches the seat. -->
+    <xacro:stage_box xyz="0 0 -0.004" size="0.120 0.110 0.006" color="0.92 0.46 0.08"/>
+    <xacro:stage_box xyz="0 0 -0.0005" size="0.056 0.080 0.001" color="0.92 0.46 0.08"/>
+    <xacro:stage_box xyz="-0.044 0 0.003" size="0.032 0.110 0.008" color="0.92 0.46 0.08"/>
+    <xacro:stage_box xyz="0.044 0 0.003" size="0.032 0.110 0.008" color="0.92 0.46 0.08"/>
+  </link>
+  <joint name="arm_base_mount" type="fixed">
+    <parent link="arm_carriage"/><child link="arm_base_link"/>
+    <origin xyz="0 0 0.045"/>
+  </joint>
+</robot>

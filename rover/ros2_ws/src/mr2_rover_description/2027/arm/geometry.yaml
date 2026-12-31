@@ -1,0 +1,4 @@
+# Provisional mount dimensions (metres). Origin on the top plate.
+deck_xyz: [0.140, 0.0, 0.055]
+rail_length: 0.380
+half_travel: 0.120
