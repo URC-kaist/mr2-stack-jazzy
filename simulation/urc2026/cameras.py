@@ -62,10 +62,24 @@ def _stream(name, cam, order, arm):
 
 
 def camera_config(calibration, preset, arm="none"):
-    names = PRESETS[preset]
-    if preset == "all" and arm in ("legacy", "2027"):
+    names = ("front_sbs",) if preset == "sbs" else PRESETS[preset]
+    if preset in ("all", "sbs") and arm in ("legacy", "2027"):
         names += ("wrist",)
-    streams = [_stream(name, calibration.get(name), order, arm) for order, name in enumerate(names)]
+    streams = []
+    for order, name in enumerate(names):
+        if name != "front_sbs":
+            streams.append(_stream(name, calibration.get(name), order, arm))
+            continue
+        camera = {**calibration["front"], **calibration["sbs"]}
+        baseline = camera["baseline_m"]
+        if type(baseline) not in (float, int) or not math.isfinite(baseline) or baseline <= 0:
+            raise ValueError("Invalid stereo baseline")
+        stream = _stream(name, camera, order, arm)
+        stream["mount"]["baseline_m"] = baseline
+        stream["width"] *= 2
+        stream["display"]["label"] = "Front SBS"
+        stream["stereo"] = {"layout": "sbs", "eye_order": "left-right"}
+        streams.append(stream)
     if arm == "2027" and "wrist" in names:
         streams[names.index("wrist")]["mount"]["parent"] = "gripper_link"
     if len({stream["udp_port"] for stream in streams}) != len(streams):

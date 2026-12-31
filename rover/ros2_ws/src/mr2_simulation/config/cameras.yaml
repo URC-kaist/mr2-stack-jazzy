@@ -28,3 +28,8 @@ wrist:
   fps: 15
   udp_port: 17906
   bitrate_kbps: 900
+# Lite uses the front calibration for each eye. Positive local Y is left.
+sbs:
+  baseline_m: 0.064
+  udp_port: 17908
+  bitrate_kbps: 3000
