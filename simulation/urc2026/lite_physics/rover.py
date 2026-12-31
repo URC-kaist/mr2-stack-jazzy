@@ -115,7 +115,13 @@ def rover(scene, urdf, year, arm, cameras):
     limits = yaml.safe_load((share/year/"controllers/arm.yaml").read_text()) if arm == "2027" else {}
     initial = {"J3": pi/2} if arm == "2027" else {}
     if arm == "legacy":
-        for j in robot.findall("ros2_control/joint"):
+        home = robot
+        if robot.find("ros2_control/joint[@name='arm_j3']/state_interface/param[@name='initial_value']") is None:
+            # The CAN description only carries device parameters. Reuse the
+            # direct training home instead of interpreting motor offsets as pose.
+            from mr2_simulation.training import description
+            home = ET.fromstring(description("direct", year=year, arm=arm))
+        for j in home.findall("ros2_control/joint"):
             angle = j.findtext("state_interface/param[@name='initial_value']")
             if angle is not None and j.get("name").startswith("arm_"):
                 initial[j.get("name")] = float(angle)
