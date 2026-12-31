@@ -43,6 +43,14 @@ def generate_launch_description():
             default_value=os.path.join(pkg_share, "config", "nav2_params.yaml"),
             description="Nav2 parameters file",
         ),
+        # Nav2 1.3.14 and older crash on shutdown when composed (ros-navigation/navigation2#6937, #16).
+        # False avoids it but adds about 10 processes, and with localhost-only discovery ROS 2 Jazzy
+        # silently drops processes beyond 32 per machine (ros2/rmw_fastrtps#984).
+        DeclareLaunchArgument(
+            "use_composition",
+            default_value="True",
+            description="Run all Nav2 nodes in one process",
+        ),
     ]
 
     pipeline_include = IncludeLaunchDescription(
@@ -61,6 +69,7 @@ def generate_launch_description():
             "use_sim_time": LaunchConfiguration("use_sim_time"),
             "map": LaunchConfiguration("map"),
             "params_file": LaunchConfiguration("params_file"),
+            "use_composition": LaunchConfiguration("use_composition"),
         }.items(),
     )
 
