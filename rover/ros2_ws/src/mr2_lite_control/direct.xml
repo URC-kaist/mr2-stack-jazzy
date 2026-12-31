@@ -1,0 +1,3 @@
+<library path="lite_direct">
+  <class name="mr2_lite_control/Direct" type="mr2_lite_control::Direct" base_class_type="hardware_interface::SystemInterface"/>
+</library>
