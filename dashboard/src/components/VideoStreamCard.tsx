@@ -5,6 +5,7 @@ import './VideoStreamCard.css'
 
 type VideoStreamCardProps = {
   stream: VideoStreamInfo
+  onImage?: (canvas: HTMLCanvasElement | null) => void
   videoWidth?: number
   videoHeight?: number
 }
@@ -124,6 +125,11 @@ function buildDecoderCandidates(message: VideoConfigMessage) {
 
 async function selectDecoderConfiguration(message: VideoConfigMessage) {
   const candidates = buildDecoderCandidates(message)
+  if (import.meta.env.MODE === 'training') {
+    candidates.push(...candidates.map(candidate => ({
+      ...candidate, config: { ...candidate.config, hardwareAcceleration: 'no-preference' as const },
+    })))
+  }
   if (typeof VideoDecoder.isConfigSupported !== 'function') {
     return candidates[0]
   }
@@ -142,7 +148,8 @@ async function selectDecoderConfiguration(message: VideoConfigMessage) {
   return null
 }
 
-const VideoStreamCard = ({ stream, videoWidth, videoHeight }: VideoStreamCardProps) => {
+const VideoStreamCard = ({ stream, videoWidth, videoHeight, onImage }: VideoStreamCardProps) => {
+  const stereo = stream.stereo?.layout === 'sbs' && stream.stereo.eye_order === 'left-right'
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const decoderRef = useRef<VideoDecoder | null>(null)
   const decoderConfigRef = useRef<VideoDecoderConfig | null>(null)
@@ -192,6 +199,13 @@ const VideoStreamCard = ({ stream, videoWidth, videoHeight }: VideoStreamCardPro
       }
     }
 
+    function clearImage() {
+      const canvas = canvasRef.current
+      if (canvas) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height)
+      setHasFrame(false)
+      onImage?.(null)
+    }
+
     function createDecoder() {
       decoderGeneration += 1
       const generation = decoderGeneration
@@ -208,8 +222,15 @@ const VideoStreamCard = ({ stream, videoWidth, videoHeight }: VideoStreamCardPro
             return
           }
 
-          const width = frame.displayWidth || frame.codedWidth || stream.width || videoWidth || 640
+          const decodedWidth = frame.displayWidth || frame.codedWidth || stream.width || videoWidth || 640
           const height = frame.displayHeight || frame.codedHeight || stream.height || videoHeight || 360
+          if (stereo && (decodedWidth !== stream.width || height !== stream.height)) {
+            frame.close()
+            clearImage()
+            setStatus('Stereo frame size mismatch')
+            return
+          }
+          const width = stereo && !onImage ? decodedWidth / 2 : decodedWidth
           if (canvas.width !== width || canvas.height !== height) {
             canvas.width = width
             canvas.height = height
@@ -246,6 +267,7 @@ const VideoStreamCard = ({ stream, videoWidth, videoHeight }: VideoStreamCardPro
           )
           frame.close()
           waitingForKeyframeRef.current = false
+          onImage?.(canvas)
           setHasFrame(true)
           setStatus('Live')
         },
@@ -259,6 +281,7 @@ const VideoStreamCard = ({ stream, videoWidth, videoHeight }: VideoStreamCardPro
     }
 
     function recoverDecoder(reason: string) {
+      clearImage()
       waitingForKeyframeRef.current = true
       const decoderConfig = decoderConfigRef.current
       const payloadFormat = payloadFormatRef.current
@@ -281,14 +304,29 @@ const VideoStreamCard = ({ stream, videoWidth, videoHeight }: VideoStreamCardPro
       }
     }
 
-    createDecoder()
-
+    // Bootstrap CONFIG and IDR arrive together. Keep one key frame while
+    // WebCodecs asynchronously probes accelerator support.
+    let queuedKey: VideoChunkMessage | null = null
     const unsubscribe = getVideoGatewayClient().subscribe(stream.stream_id, (message) => {
-      if (message.kind === 'config') {
-        const generation = configGenerationRef.current + 1
-        configGenerationRef.current = generation
+      if (!message || message.kind === 'config') {
+        const generation = ++configGenerationRef.current
+        decoderGeneration++
+        closeDecoder(decoderRef.current)
+        decoderRef.current = null
         decoderConfigRef.current = null
+        queuedKey = null
         waitingForKeyframeRef.current = true
+        clearImage()
+        if (!message) {
+          setStatus('Waiting for video connection...')
+          return
+        }
+        if ((stream.stream_id === 'front_sbs' && !stereo) ||
+            (stereo && (message.width % 2 || message.width !== stream.width ||
+              message.height !== stream.height))) {
+          setStatus('Invalid stereo configuration')
+          return
+        }
         setStatus('Configuring decoder...')
 
         void (async () => {
@@ -301,16 +339,14 @@ const VideoStreamCard = ({ stream, videoWidth, videoHeight }: VideoStreamCardPro
           }
 
           try {
-            const decoder =
-              decoderRef.current && decoderRef.current.state !== 'closed'
-                ? decoderRef.current
-                : createDecoder()
-            decoder.reset()
+            const decoder = createDecoder()
             decoder.configure(supported.config)
             decoderConfigRef.current = supported.config
             payloadFormatRef.current = supported.payloadFormat
             waitingForKeyframeRef.current = true
             setStatus('Waiting for keyframe...')
+            if (queuedKey) decode(queuedKey)
+            queuedKey = null
           } catch (error) {
             decoderConfigRef.current = null
             setStatus(`Decoder error: ${describeError(error)}`)
@@ -319,7 +355,11 @@ const VideoStreamCard = ({ stream, videoWidth, videoHeight }: VideoStreamCardPro
         return
       }
 
-      const chunk = message as VideoChunkMessage
+      if (!decoderRef.current && message.key) queuedKey = message
+      else decode(message)
+    })
+
+    function decode(chunk: VideoChunkMessage) {
       const decoderConfig = decoderConfigRef.current
       const decoder = decoderRef.current
       if (!decoderConfig || !decoder) {
@@ -357,10 +397,11 @@ const VideoStreamCard = ({ stream, videoWidth, videoHeight }: VideoStreamCardPro
       } catch (error) {
         recoverDecoder(`Decoder error: ${describeError(error)}`)
       }
-    })
+    }
 
     return () => {
       active = false
+      onImage?.(null)
       unsubscribe()
       closeDecoder(decoderRef.current)
       decoderRef.current = null
@@ -368,7 +409,7 @@ const VideoStreamCard = ({ stream, videoWidth, videoHeight }: VideoStreamCardPro
       payloadFormatRef.current = 'avcc'
       waitingForKeyframeRef.current = true
     }
-  }, [stream.height, stream.stream_id, stream.width, videoHeight, videoWidth, webCodecsAvailable])
+  }, [onImage, stereo, stream.height, stream.stream_id, stream.width, videoHeight, videoWidth, webCodecsAvailable])
 
   return (
     <div className="video-stream-card" style={videoStyle}>

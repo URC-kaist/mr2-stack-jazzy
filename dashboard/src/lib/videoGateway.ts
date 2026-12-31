@@ -14,6 +14,7 @@ export type VideoStreamInfo = {
   encoded_width?: number | null
   encoded_height?: number | null
   framerate: number | null
+  stereo?: { layout: 'sbs'; eye_order: 'left-right' }
   available: boolean
   display: {
     label?: string
@@ -22,7 +23,7 @@ export type VideoStreamInfo = {
   }
 }
 
-type StreamListener = (message: VideoGatewayMessage) => void
+type StreamListener = (message: VideoGatewayMessage | null) => void
 
 const RECONNECT_BASE_MS = 500
 const RECONNECT_MAX_MS = 5000
@@ -85,10 +86,17 @@ class VideoGatewayClient {
     }
   }
 
+  private resetStreams() {
+    this.subscribedStreams.clear()
+    for (const listeners of this.listeners.values()) {
+      for (const listener of listeners) listener(null)
+    }
+  }
+
   reconnect() {
     this.clearReconnectTimer()
     this.reconnectDelayMs = RECONNECT_BASE_MS
-    this.subscribedStreams.clear()
+    this.resetStreams()
 
     if (this.ws) {
       const ws = this.ws
@@ -129,7 +137,7 @@ class VideoGatewayClient {
     ws.addEventListener('close', () => {
       if (this.ws !== ws) return
       this.ws = null
-      this.subscribedStreams.clear()
+      this.resetStreams()
       if (this.listeners.size > 0) {
         this.scheduleReconnect()
       }
