@@ -10,6 +10,7 @@ function buildGstReceiveArgs(stream, options = {}) {
   return [
     '-q',
     'udpsrc',
+    ...(stream.loopbackOnly ? ['address=127.0.0.1'] : []),
     `port=${stream.udp_port}`,
     'caps=application/x-rtp,media=video,encoding-name=H264,payload=96,clock-rate=90000',
     '!',

@@ -6,6 +6,7 @@ import ScienceTabPanel from './ScienceTabPanel'
 import type { MissionTabId } from './MissionTabs'
 import SystemStatusPanel from './SystemStatusPanel'
 import { createMissionSpec, type MissionSpec } from '../lib/missions'
+import { trainingArm } from '../lib/trainingArm'
 import './MissionPanels.css'
 
 type MissionPanelsProps = {
@@ -39,7 +40,9 @@ const MissionPanels = ({ activeTab }: MissionPanelsProps) => {
     <section className="tab-panels">
       {activeTab === 'status' && <SystemStatusPanel />}
       {activeTab === 'live-feed' && <LiveFeedTabPanel />}
-      {activeTab === 'delivery' && <DeliveryPanel />}
+      {activeTab === 'delivery' && (
+        import.meta.env.MODE === 'training' && trainingArm ? <LiveFeedTabPanel /> : <DeliveryPanel />
+      )}
       {activeTab === 'science' && <ScienceTabPanel />}
       {activeTab === 'autonomous' && (
         <AutonomousTabPanel

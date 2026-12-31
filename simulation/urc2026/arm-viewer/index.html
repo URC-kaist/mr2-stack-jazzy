@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MR2 · 2027 로봇팔</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f6;color:#192d40;font:14px system-ui,sans-serif}
+main{display:grid;grid-template-columns:minmax(0,1fr) 306px;height:100dvh}
+section{position:relative;overflow:hidden;background:radial-gradient(ellipse at 52% 45%,#fff,#dfe7ee)}
+header{position:absolute;top:25px;left:28px;pointer-events:none}
+b{color:#007b71;letter-spacing:2px;font-size:13px}
+h1{margin:5px 0;font-size:24px;letter-spacing:-1px}
+nav{position:absolute;top:25px;right:25px;display:flex;gap:3px;background:white;border-radius:12px;padding:4px;box-shadow:0 2px 12px #092c4614}
+button{cursor:pointer;font:inherit;font-weight:600;border:none;color:#3c5366;background:#edf2f6;border-radius:9px;padding:10px 14px}
+nav button{background:white}
+button:hover{background:#def2ef}
+button[aria-pressed=true]{background:#17364a;color:white}
+footer{position:absolute;bottom:18px;left:24px;font-size:13px;pointer-events:none;color:#425a6b}
+aside{background:#fff;padding:26px 22px;overflow:auto;border-left:1px solid #d6e1e8}
+h2{margin:0;font-size:18px}
+.row,label{display:flex;align-items:center;justify-content:space-between;gap:9px}
+label{font-weight:600;line-height:24px}
+label span{color:#60778b;font:600 13px monospace}
+output{margin-left:auto;font:600 16px monospace;color:#007b71}
+input{accent-color:#007b71;cursor:pointer}
+input[type=range]{width:100%;margin:12px 0 0}
+input[type=checkbox]{width:17px;height:17px}
+#joints>div{padding:12px 0 10px;border-bottom:1px solid #e8eef2}
+#ground{color:#fff;background:#007b71}
+#ground:hover{background:#006159}
+#height{padding:0 14px 16px;font-weight:600}
+#height .below{color:#b33a1d}
+#gap{margin:14px 0;background:#ecf7f5;padding:14px;border-radius:10px;font-weight:600}
+p{color:#597083;font-size:13px;line-height:1.6}
+#load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+@media(max-width:800px){
+ main{display:block;height:auto}section{height:60dvh;min-height:310px}aside{padding:16px}
+ header{top:12px;left:14px}h1{display:none}b{font-size:11px}
+ nav{top:12px;right:10px}button{padding:8px;font-size:12px}
+ footer{left:12px;bottom:8px;font-size:11px}
+ #joints>div{padding:8px 0}input[type=range]{margin-top:4px}
+}
+.embedded main,.embedded section{display:block;height:100dvh;min-height:0;background:radial-gradient(ellipse,#293c53,#0b1220);color:#cadbe8}
+.embedded aside,.embedded header,.embedded nav,.embedded footer{display:none}
+</style>
+<main>
+<section>
+  <canvas></canvas>
+  <header><b>MR2 · 2027</b><h1>로버와 로봇팔</h1></header>
+  <nav><button aria-pressed="true">로버</button><button>그리퍼</button><button>파지면</button><button>J1 레일</button></nav>
+  <div id="load">3D 모델을 불러오는 중…</div>
+  <footer>드래그로 회전　·　휠로 확대　·　오른쪽 드래그로 이동</footer>
+</section>
+<aside>
+  <div class="row"><h2>관절 조절</h2><button id="ground">지면 접근</button><button id="reset">초기 자세</button></div>
+  <div id="joints"></div>
+  <div class="row" id="gap">패드 턱 사이 간격 <output></output></div>
+  <div class="row" id="height">손끝 중심 높이 <output></output></div>
+  <label>손가락 충돌 형상<input type="checkbox" id="collision"></label>
+  <p>높이는 평지 기준이야. 음수면 손끝 중심이 지면 아래에 있어. J2의 45° 초과 구간은 시뮬레이션용 임시 범위야.</p>
+  <p>J1 양수는 로버 왼쪽이야. 그리퍼는 선형 근사라 크게 열면 연결봉 끝이 어긋날 수 있어.</p>
+</aside>
+</main>
+<!-- assets -->
+<!-- viewer -->
+</html>

@@ -37,7 +37,7 @@ function createGatewayApp(options = {}) {
   const config = options.config
   const env = options.env || process.env
   const execFileAsync = options.execFileAsync || promisify(execFile)
-  const videoConfig = loadVideoConfig(config.videoConfigPath)
+  const videoConfig = options.videoConfig ?? loadVideoConfig(config.videoConfigPath)
 
   const nextSeq = createSequencer()
   const serialLink = new XbeeSerialLink({

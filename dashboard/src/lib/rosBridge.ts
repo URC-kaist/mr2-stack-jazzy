@@ -61,6 +61,7 @@ class RosBridgeClient {
   }
 
   connect() {
+    if (import.meta.env.MODE === 'training') return
     if (this.connected || this.connecting) return
     this.connecting = true
     this.clearReconnectTimer()

@@ -223,8 +223,10 @@ const VideoStreamCard = ({ stream, videoWidth, videoHeight }: VideoStreamCardPro
           }
           context.fillStyle = '#060910'
           context.fillRect(0, 0, canvas.width, canvas.height)
-          const sourceWidth = frame.codedWidth || frame.displayWidth || width
-          const sourceHeight = frame.codedHeight || frame.displayHeight || height
+          // The training streams have a visible height of 360/180 despite H.264 padding.
+          const training = import.meta.env.MODE === 'training'
+          const sourceWidth = training ? width : frame.codedWidth || frame.displayWidth || width
+          const sourceHeight = training ? height : frame.codedHeight || frame.displayHeight || height
           const frameRatio = sourceWidth / sourceHeight
           const canvasRatio = canvas.width / canvas.height
           const drawWidth = frameRatio > canvasRatio ? canvas.width : canvas.height * frameRatio

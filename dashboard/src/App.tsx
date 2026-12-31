@@ -6,7 +6,9 @@ import MissionTabs, { type MissionTabId } from './components/MissionTabs'
 import './components/layout.css'
 
 const App = () => {
-  const [activeTab, setActiveTab] = useState<MissionTabId>('science')
+  const [activeTab, setActiveTab] = useState<MissionTabId>(
+    import.meta.env.MODE === 'training' ? 'live-feed' : 'science',
+  )
   const [isFullscreen, setIsFullscreen] = useState(false)
 
   useEffect(() => {

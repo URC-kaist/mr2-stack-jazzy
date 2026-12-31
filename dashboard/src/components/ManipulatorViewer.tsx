@@ -93,22 +93,28 @@ const isNearLimit = (value: number, [lower, upper]: [number, number]) =>
   value - lower <= LIMIT_MARGIN_RAD || upper - value <= LIMIT_MARGIN_RAD
 
 type ManipulatorViewerProps = {
+  gap?: number
+  jawTravel?: number
   embedded?: boolean
   state: ManipulatorState
 }
 
-const ManipulatorViewer = ({ embedded = false, state }: ManipulatorViewerProps) => {
+const ManipulatorViewer = ({ embedded = false, state, gap, jawTravel }: ManipulatorViewerProps) => {
   const mountRef = useRef<HTMLDivElement | null>(null)
   const jointRefs = useRef<Record<string, THREE.Object3D>>({})
   const materialRefs = useRef<Record<string, THREE.MeshStandardMaterial>>({})
 
+  const training = import.meta.env.MODE === 'training' && jawTravel != null
+  const controlsRef = useRef<OrbitControls | null>(null)
+  const invalidateRef = useRef<() => void>(() => {})
+
   const statusText = useMemo(() => {
-    if (!state.connected) return 'rosbridge offline'
+    if (!state.connected) return training ? 'arm offline' : 'rosbridge offline'
     if (state.lastUpdateMs == null) return 'waiting for /joint_states'
     if (state.stale) return 'joint states stale'
     if (state.missingJoints.length > 0) return `missing ${state.missingJoints.join(', ')}`
     return 'live joint states'
-  }, [state.connected, state.lastUpdateMs, state.missingJoints, state.stale])
+  }, [training, state.connected, state.lastUpdateMs, state.missingJoints, state.stale])
 
   useEffect(() => {
     const mount = mountRef.current
@@ -119,14 +125,26 @@ const ManipulatorViewer = ({ embedded = false, state }: ManipulatorViewerProps) 
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.02, 20)
     camera.position.set(1.4, -1.9, 1.1)
+    // The ROS root below maps +Z onto Three.js +Y.
+    if (training) camera.position.set(0.9, 0.82, 1.18)
     camera.lookAt(VIEW_TARGET)
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+    } catch {
+      // Keep the video feeds, joint readings and emergency stop accessible without WebGL.
+      mount.textContent = 'WebGL 2 unavailable'
+      return () => { mount.textContent = '' }
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     mount.appendChild(renderer.domElement)
 
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.target.copy(VIEW_TARGET)
+    if (training) controls.target.set(0.21, 0.32, 0)
+    controlsRef.current = controls
+    controls.saveState()
     controls.enableDamping = true
     controls.dampingFactor = 0.08
     controls.enablePan = false
@@ -157,6 +175,13 @@ const ManipulatorViewer = ({ embedded = false, state }: ManipulatorViewerProps) 
     )
     root.add(frontArrow)
 
+    let disposed = false
+    let dirty = true
+    const invalidate = () => { dirty = true }
+    invalidateRef.current = invalidate
+    renderer.domElement.addEventListener('webglcontextrestored', invalidate)
+    controls.addEventListener('change', invalidate)
+
     const loader = new STLLoader()
     let parent: THREE.Object3D = root
     const jointMap: Record<string, THREE.Object3D> = {}
@@ -174,6 +199,8 @@ const ManipulatorViewer = ({ embedded = false, state }: ManipulatorViewerProps) 
         loader.load(
           `${MODEL_BASE_PATH}/${spec.mesh}`,
           (geometry) => {
+            if (disposed) return geometry.dispose()
+            invalidate()
             geometry.computeVertexNormals()
             const mesh = new THREE.Mesh(geometry, material)
             mesh.scale.setScalar(0.001)
@@ -183,6 +210,8 @@ const ManipulatorViewer = ({ embedded = false, state }: ManipulatorViewerProps) 
           },
           undefined,
           () => {
+            if (disposed) return
+            invalidate()
             const fallback = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.24), material)
             fallback.position.set(0, 0, 0.12)
             joint.add(fallback)
@@ -201,8 +230,32 @@ const ManipulatorViewer = ({ embedded = false, state }: ManipulatorViewerProps) 
     eefFrame.position.set(...EEF_OFFSET)
     parent.add(eefFrame)
 
-    const eefAxes = new THREE.AxesHelper(0.18)
-    eefFrame.add(eefAxes)
+    if (training) {
+      // Dimensions and parallel slide origins from training_arm.xacro, in metres.
+      const metal = materialMap.arm_j6
+      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.055, 0.05), metal)
+      palm.position.x = 0.1575
+      parent.add(palm)
+      const rail = new THREE.MeshStandardMaterial({ color: 0x394552 })
+      const guide = new THREE.Mesh(new THREE.BoxGeometry(0.02, 2 * (jawTravel + 0.02), 0.04), rail)
+      guide.position.x = 0.205
+      parent.add(guide)
+      const rubber = new THREE.MeshStandardMaterial({color: 0x202424})
+      materialMap.pad = rubber
+      for (const sign of [1, -1]) {
+        const slide = new THREE.Group()
+        slide.position.y = sign * 0.011
+        eefFrame.add(slide)
+        jointMap[sign === 1 ? 'finger' : 'opposing'] = slide
+        const finger = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.014, 0.03), metal)
+        finger.position.x = 0.045
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.004, 0.03), rubber)
+        pad.position.set(0.075, -sign * 0.009, 0)
+        slide.add(finger, pad)
+      }
+    } else {
+      eefFrame.add(new THREE.AxesHelper(0.18))
+    }
 
     const resize = () => {
       const rect = mount.getBoundingClientRect()
@@ -211,6 +264,7 @@ const ManipulatorViewer = ({ embedded = false, state }: ManipulatorViewerProps) 
       renderer.setSize(width, height, false)
       camera.aspect = width / height
       camera.updateProjectionMatrix()
+      invalidate()
     }
 
     const observer = new ResizeObserver(resize)
@@ -220,7 +274,10 @@ const ManipulatorViewer = ({ embedded = false, state }: ManipulatorViewerProps) 
     let raf = 0
     const render = () => {
       controls.update()
-      renderer.render(scene, camera)
+      if (dirty) {
+        renderer.render(scene, camera)
+        dirty = false
+      }
       raf = requestAnimationFrame(render)
     }
     render()
@@ -229,6 +286,10 @@ const ManipulatorViewer = ({ embedded = false, state }: ManipulatorViewerProps) 
     materialRefs.current = materialMap
 
     return () => {
+      disposed = true
+      controlsRef.current = null
+      controls.removeEventListener('change', invalidate)
+      renderer.domElement.removeEventListener('webglcontextrestored', invalidate)
       cancelAnimationFrame(raf)
       observer.disconnect()
       jointRefs.current = {}
@@ -236,11 +297,23 @@ const ManipulatorViewer = ({ embedded = false, state }: ManipulatorViewerProps) 
       controls.dispose()
       mount.removeChild(renderer.domElement)
       renderer.dispose()
-      Object.values(materialMap).forEach((material) => material.dispose())
+      scene.traverse(obj => {
+        if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
+          obj.geometry.dispose()
+          const materials = Array.isArray(obj.material) ? obj.material : [obj.material]
+          materials.forEach(m => m.dispose())
+        }
+      })
     }
-  }, [])
+  }, [training, jawTravel])
 
   useEffect(() => {
+    const { finger, opposing } = jointRefs.current
+    if (finger && opposing && gap != null) {
+      finger.position.y = 0.011 + gap / 2
+      opposing.position.y = -finger.position.y
+    }
+    invalidateRef.current()
     for (const spec of JOINT_SPECS) {
       const joint = jointRefs.current[spec.name]
       if (joint) applyAxisRotation(joint, spec.axis, state.joints[spec.name])
@@ -249,20 +322,21 @@ const ManipulatorViewer = ({ embedded = false, state }: ManipulatorViewerProps) 
         material.color.setHex(isNearLimit(state.joints[spec.name], spec.limit) ? LIMIT_COLOR : ARM_COLOR)
       }
     }
-  }, [state.joints])
+  }, [state.joints, gap, jawTravel])
 
   return (
     <article className={`manipulator-viewer ${embedded ? 'manipulator-viewer--embedded' : 'card'}`}>
       <header className="manipulator-viewer__header">
-        <h3>Manipulator</h3>
+        <h3>{training ? '3D Arm' : 'Manipulator'}</h3>
+        {training && <button type="button" onClick={() => controlsRef.current?.reset()}>Reset view</button>}
         <span className={`pill ${state.connected && !state.stale ? 'pill--on' : 'pill--off'}`}>
           {statusText}
         </span>
       </header>
       <div className="manipulator-viewer__canvas" ref={mountRef} />
-      <p className="manipulator-viewer__hint">
+      {!training && <p className="manipulator-viewer__hint">
         {state.ageMs == null ? 'No joint state received' : `Last update ${Math.round(state.ageMs)} ms ago`}
-      </p>
+      </p>}
     </article>
   )
 }

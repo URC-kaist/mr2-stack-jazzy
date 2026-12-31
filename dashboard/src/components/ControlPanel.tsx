@@ -5,6 +5,7 @@ import ControlVectorPlot, { type CmdVel } from './ControlPanel/ControlVectorPlot
 import { useXbeeGateway } from '../hooks/useXbeeGateway'
 import { trainingArm, type Target } from '../lib/trainingArm'
 import { TrainingTarget } from './TrainingArm'
+import TrainingRtf from './TrainingRtf'
 import './ControlPanel/ControlPanel.css'
 
 const sensitivityScale = {
@@ -160,6 +161,7 @@ const ControlPanel = () => {
         <>
           <strong className="training-header">
             <span>URC SIM · {new URLSearchParams(location.search).get('training') === 'vcan' ? 'VCAN' : 'DIRECT'}</span>
+            <TrainingRtf />
           </strong>
           {arm && <TrainingTarget target={target} waiting={waiting} onChange={switchTarget} />}
         </>
