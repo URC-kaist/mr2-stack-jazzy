@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "arm_bus.hpp"
-#include "output_actuator.hpp"
+#include "../../mr2_motor_models/configuration.hpp"
 #include <gz/plugin/Register.hh>
 #include <gz/sim/Joint.hh>
 #include <gz/sim/Model.hh>
@@ -59,33 +59,11 @@ public:
       joint.EnableVelocityCheck(ecm);
       if (params->HasElement("output_actuators")) {
         bool steering = p->Get<std::string>("command_channel") == "angle";
-        double limit = steering ? value("expected_output_max_deg") * M_PI / 180 : 0;
-        outputs.push_back({joint, {static_cast<unsigned>(value("node_id")), steering,
-                                   value("direction"), limit, value("speed")}});
-        continue;
-      }
-      Firmware fw(value("node_id"), p->HasElement("travel"));
-      fw.model.speed = value("speed");
-      fw.model.accel = value("acceleration");
-      if (fw.steering) {
-        fw.model.travel = value("travel");
-        fw.model.decel = value("deceleration");
-        fw.zero = value("zero_offset_rad");
-        fw.counts = value("position_counts_per_output_turn");
-        fw.reduction = value("speed_feedback_reduction");
+        outputs.push_back({joint, output_actuator(value, steering)});
       } else {
-        fw.model.torque_limit = value("torque_limit");
-        fw.model.kp = value("kp");
-        fw.model.ki = value("ki");
-        fw.direction = value("direction");
-        fw.position_range = value("feedback_position_half_range_rad");
-        fw.velocity_range = value("feedback_velocity_half_range_rad_s");
-        fw.torque_range = value("feedback_torque_half_range_nm");
-        fw.period = value("feedback_position_wrap_period_rad");
-        if (p->HasElement("host_id"))
-          fw.host = value("host_id");
+        axes.push_back({joint, motor_firmware(value, p->HasElement("travel"), true,
+                                              p->HasElement("host_id"))});
       }
-      axes.push_back({joint, fw});
     }
     if (axes.size() + outputs.size() != 8)
       throw std::runtime_error("Expected eight drive and steering actuators");

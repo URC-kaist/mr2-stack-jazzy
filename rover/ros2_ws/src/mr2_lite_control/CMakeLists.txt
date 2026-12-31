@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.16)
+project(mr2_lite_control)
+
+find_package(ament_cmake REQUIRED)
+find_package(ament_cmake_python REQUIRED)
+find_package(hardware_interface REQUIRED)
+find_package(pluginlib REQUIRED)
+find_package(Python3 REQUIRED COMPONENTS Interpreter Development)
+find_package(pybind11 REQUIRED)
+
+add_library(lite_direct SHARED src/direct.cpp)
+target_compile_features(lite_direct PRIVATE cxx_std_17)
+target_link_libraries(lite_direct PRIVATE hardware_interface::hardware_interface pluginlib::pluginlib)
+pluginlib_export_plugin_description_file(hardware_interface direct.xml)
+install(TARGETS lite_direct LIBRARY DESTINATION lib)
+
+ament_get_python_install_dir(python_dir)
+pybind11_add_module(mr2_lite_motors NO_EXTRAS src/motors.cpp)
+target_compile_features(mr2_lite_motors PRIVATE cxx_std_17)
+target_include_directories(mr2_lite_motors PRIVATE ../mr2_motor_models)
+install(TARGETS mr2_lite_motors LIBRARY DESTINATION "${python_dir}")
+install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
+ament_package()
