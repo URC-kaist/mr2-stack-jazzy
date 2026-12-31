@@ -18,12 +18,25 @@ class FeedbackWatch:
     def __init__(self, year):
         self.year = year
         self.last = {}
+        self.started = None
 
     def received(self, node, now):
         self.last[node] = now
 
     def stale(self, now):
-        return sorted(node for node, last in self.last.items() if now - last > .5)
+        if self.started is None:
+            return sorted(node for node, last in self.last.items() if now - last > .5)
+        return [node for node in range(1, 9)
+                if now - max(self.started, self.last.get(node, self.started)) > .5]
+
+    def activate(self, now):
+        # CanHW handshakes finish before the rover controller starts cyclic I/O.
+        if self.started is None:
+            self.started = now
+
+    def check(self, now):
+        if self.started is not None and (stale := self.stale(now)):
+            raise RuntimeError(f"Stale virtual motor feedback from nodes {stale}")
 
     def poll(self, bus, now):
         for _ in range(512):
@@ -126,6 +139,11 @@ class Control:
             self.close()
             raise
 
+    def activate(self):
+        """Latch the first rover-controller odometry sample for the CAN watchdog."""
+        if self.bus is not None:
+            self.feedback.activate(self.elapsed)
+
     def step(self, positions, velocities, dt):
         if not math.isfinite(dt) or dt <= 0:
             raise ValueError("Invalid simulation step")
@@ -136,8 +154,7 @@ class Control:
             self.elapsed += dt
             commands = self.motors.advance(self.bus.fileno(), positions, velocities, dt)
             self.feedback.poll(self.monitor, self.elapsed)
-            if len(self.feedback.last) == 8 and (stale := self.feedback.stale(self.elapsed)):
-                raise RuntimeError(f"Stale virtual motor feedback from nodes {stale}")
+            self.feedback.check(self.elapsed)
             return commands
         commands = {}
         for channel, names, active in self.channels:
