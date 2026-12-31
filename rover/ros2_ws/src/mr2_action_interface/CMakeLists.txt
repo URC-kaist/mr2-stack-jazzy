@@ -20,6 +20,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "action/CoverVision.action"
   "action/PanoramaCapture.action"
   "msg/MissionSpec.msg"
+  "msg/ArmJog.msg"
   "msg/MissionList.msg"
   "msg/MissionControl.msg"
   "msg/MissionStatus.msg"
