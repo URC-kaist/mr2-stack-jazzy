@@ -1,10 +1,11 @@
 import { useXbeeGateway } from '../../hooks/useXbeeGateway'
 import './ControlEstopSection.css'
 
-const ControlEstopSection = () => {
+const ControlEstopSection = ({ onStop }: { onStop: () => void }) => {
   const { gateway } = useXbeeGateway()
 
   const handleEstop = () => {
+    onStop()
     gateway.sendMissionControl({
       command: 3,
       clear_costmap: true,

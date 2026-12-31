@@ -6,6 +6,7 @@ const MsgId = {
   HEARTBEAT: 0x03,
   MISSION_CONTROL: 0x04,
   CMD_ARM_GRIPPER: 0x05,
+  CMD_ARM_2027: 0x08,
   CMD_ARM_JOINT: 0x06,
   CMD_CAMERA_TURRET: 0x07,
   TELEM_BATTERY_1: 0x10,
@@ -98,6 +99,14 @@ function encodeCmdArmGripper(cmd, nextSeq) {
   payload.writeUInt32LE(cmd.timestamp_ms >>> 0, 0)
   payload.writeFloatLE(cmd.position_norm, 4)
   return encodeFrame(MsgId.CMD_ARM_GRIPPER, nextSeq(), payload)
+}
+
+function encodeCmdArm2027({ mode, rates }, nextSeq) {
+  const payload = Buffer.alloc(29)
+  payload.writeUInt32LE(Date.now() >>> 0)
+  payload.writeUInt8(mode, 4)
+  rates.forEach((v, i) => payload.writeFloatLE(v, 5 + 4 * i))
+  return encodeFrame(MsgId.CMD_ARM_2027, nextSeq(), payload)
 }
 
 function encodeCmdArmJoint(cmd, nextSeq) {
@@ -239,6 +248,7 @@ module.exports = {
   encodeBaseRtcm,
   encodeBaseSvin,
   encodeCmdArmGripper,
+  encodeCmdArm2027,
   encodeCmdArmJoint,
   encodeCmdCameraTurret,
   encodeCmdArmTwist,

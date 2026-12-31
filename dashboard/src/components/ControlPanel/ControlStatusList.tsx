@@ -169,8 +169,9 @@ const ControlStatusList = () => {
       linkDotClass = 'status-dot-error'
     }
   }
-  const rosState = rosConnected ? 'Up' : 'Down'
-  const rosDotClass = rosConnected ? '' : 'status-dot-error'
+  const training = import.meta.env.MODE === 'training'
+  const rosState = training ? 'Off' : rosConnected ? 'Up' : 'Down'
+  const rosDotClass = training ? 'status-dot-off' : rosConnected ? '' : 'status-dot-error'
 
   const missionStaleMs = 1000
   const missionStale = missionStatusAt == null || nowMs - missionStatusAt > missionStaleMs
@@ -224,7 +225,7 @@ const ControlStatusList = () => {
           </div>
           <div className="status-grid-label">
             <span className={`status-dot ${rosDotClass}`} aria-hidden="true" />
-            ROS
+            {training ? 'ROS WEB' : 'ROS'}
           </div>
           <div className="status-grid-label">
             <span className={`status-dot ${missionDotClass}`} aria-hidden="true" />

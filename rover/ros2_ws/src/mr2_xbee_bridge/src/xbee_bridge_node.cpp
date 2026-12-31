@@ -23,6 +23,7 @@
 #include "nav_msgs/msg/odometry.hpp"
 #include "geometry_msgs/msg/twist.hpp"
 #include "geometry_msgs/msg/twist_stamped.hpp"
+#include "mr2_action_interface/msg/arm_jog.hpp"
 #include "mr2_action_interface/msg/mission_control.hpp"
 #include "mr2_battery_monitor/msg/pack_telemetry.hpp"
 #include "mr2_xbee_bridge/packets.hpp"
@@ -120,6 +121,8 @@ class XbeeBridgeNode : public rclcpp::Node {
             mission_control_topic_, 10);
     arm_twist_pub_ =
         create_publisher<geometry_msgs::msg::TwistStamped>(arm_twist_topic_, 10);
+    if (declare_parameter<bool>("enable_arm_2027", false))
+      jog_pub_ = create_publisher<Jog>("/arm_2027/jog", 1);
     arm_joint_pub_ =
         create_publisher<control_msgs::msg::JointJog>(arm_joint_topic_, 10);
     gripper_cmd_pub_ =
@@ -360,6 +363,23 @@ class XbeeBridgeNode : public rclcpp::Node {
         }
         break;
       }
+      case mr2_xbee_bridge::MsgId::kCmdArm2027: {
+        if (!jog_pub_) break;
+        const auto cmd = mr2_xbee_bridge::decode_cmd_arm_2027(frame);
+        // Training gateway and receiver share a wall clock. Reject queued input
+        // before converting to the simulation time base.
+        auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::system_clock::now().time_since_epoch()).count();
+        Jog msg;
+        if (cmd && cmd->mode && uint32_t(ms - cmd->timestamp_ms) <= 200) {
+          msg.mode = cmd->mode;
+          std::copy(cmd->rates.begin(), cmd->rates.end(), msg.rates.begin());
+        }
+        msg.stamp = now();
+        jogging_ = msg.mode != Jog::STOP;
+        jog_pub_->publish(msg);
+        break;
+      }
       case mr2_xbee_bridge::MsgId::kCmdArmJoint: {
         auto cmd = mr2_xbee_bridge::decode_cmd_arm_joint(frame);
         if (cmd) {
@@ -418,6 +438,7 @@ class XbeeBridgeNode : public rclcpp::Node {
 
   void handle_mission_control_(const MissionControl &ctrl) {
     mr2_action_interface::msg::MissionControl msg;
+    if (ctrl.command == 3) stop_jog_();
     msg.command = ctrl.command;
     msg.clear_costmap = ctrl.clear_costmap;
     msg.mission_id = ctrl.mission_id;
@@ -655,6 +676,14 @@ class XbeeBridgeNode : public rclcpp::Node {
     }
   }
 
+  void stop_jog_() {
+    if (jog_pub_ && jogging_.exchange(false)) {
+      Jog msg;
+      msg.stamp = now();
+      jog_pub_->publish(msg);
+    }
+  }
+
   void zero_check() {
     const auto now_time = now();
     const auto elapsed = now_time - last_heartbeat_;
@@ -662,6 +691,7 @@ class XbeeBridgeNode : public rclcpp::Node {
       return;
     }
 
+    stop_jog_();
     CmdDrive zero_drive;
     handle_cmd_drive_(zero_drive);
 
@@ -847,6 +877,9 @@ class XbeeBridgeNode : public rclcpp::Node {
 
   // Parameters
   std::string device_;
+  using Jog = mr2_action_interface::msg::ArmJog;
+  rclcpp::Publisher<Jog>::SharedPtr jog_pub_;
+  std::atomic<bool> jogging_{false};
   int heartbeat_timeout_ms_;
   double zero_publish_rate_hz_;
   double battery_tx_rate_hz_;

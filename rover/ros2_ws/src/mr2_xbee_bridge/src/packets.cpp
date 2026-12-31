@@ -1,5 +1,6 @@
 #include "mr2_xbee_bridge/packets.hpp"
 
+#include <cmath>
 #include <cstring>
 
 namespace mr2_xbee_bridge {
@@ -488,6 +489,21 @@ std::optional<CmdArmGripper> decode_cmd_arm_gripper(const Frame &frame) {
   if (!reader.read_u32(&cmd.timestamp_ms) ||
       !reader.read_f32(&cmd.position_norm)) {
     return std::nullopt;
+  }
+  return cmd;
+}
+
+std::optional<CmdArm2027> decode_cmd_arm_2027(const Frame &frame) {
+  if (frame.header.msg_id != MsgId::kCmdArm2027 || frame.payload.size() != 29)
+    return std::nullopt;
+  ByteReader reader(frame.payload.data(), frame.payload.size());
+  CmdArm2027 cmd;
+  if (!reader.read_u32(&cmd.timestamp_ms) || !reader.read_u8(&cmd.mode) ||
+      cmd.mode > 2)
+    return std::nullopt;
+  for (auto &rate : cmd.rates) {
+    if (!reader.read_f32(&rate) || !std::isfinite(rate))
+      return std::nullopt;
   }
   return cmd;
 }

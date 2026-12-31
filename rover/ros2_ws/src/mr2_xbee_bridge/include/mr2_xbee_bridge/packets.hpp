@@ -15,6 +15,7 @@ enum class MsgId : uint8_t {
   kHeartbeat = 0x03,
   kMissionControl = 0x04,
   kCmdArmGripper = 0x05,
+  kCmdArm2027 = 0x08,
   kCmdArmJoint = 0x06,
   kCmdCameraTurret = 0x07,
   kTelemBattery1 = 0x10,
@@ -63,6 +64,12 @@ struct MissionControl {
 struct CmdArmGripper {
   uint32_t timestamp_ms{0};
   float position_norm{0.0f};
+};
+
+struct CmdArm2027 {
+  uint32_t timestamp_ms{0};
+  uint8_t mode{0};
+  std::array<float, 6> rates{};
 };
 
 struct CmdArmJoint {
@@ -151,6 +158,7 @@ std::optional<CmdArmTwist> decode_cmd_arm_twist(const Frame &frame);
 std::optional<Heartbeat> decode_heartbeat(const Frame &frame);
 std::optional<MissionControl> decode_mission_control(const Frame &frame);
 std::optional<CmdArmGripper> decode_cmd_arm_gripper(const Frame &frame);
+std::optional<CmdArm2027> decode_cmd_arm_2027(const Frame &frame);
 std::optional<CmdArmJoint> decode_cmd_arm_joint(const Frame &frame);
 std::optional<CmdCameraTurret> decode_cmd_camera_turret(const Frame &frame);
 std::optional<TelemBattery> decode_telem_battery(const Frame &frame);

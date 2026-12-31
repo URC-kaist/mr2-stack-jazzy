@@ -319,6 +319,10 @@ class XbeeGatewayClient {
     })
   }
 
+  sendCmdArm2027(mode: 0 | 1 | 2, rates = [0, 0, 0, 0, 0, 0]) {
+    this.send({ type: 'cmd_arm_2027', mode: rates.some(Boolean) ? mode : 0, rates })
+  }
+
   sendCmdArmJoint(cmd: CmdArmJoint) {
     this.send({
       type: 'cmd_arm_joint',

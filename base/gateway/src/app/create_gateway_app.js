@@ -11,6 +11,7 @@ const {
   decodeTelemBattery,
   decodeTelemNav,
   encodeCmdArmGripper,
+  encodeCmdArm2027,
   encodeCmdArmJoint,
   encodeCmdArmTwist,
   encodeCmdCameraTurret,
@@ -214,6 +215,15 @@ function createGatewayApp(options = {}) {
           nextSeq
         )
       )
+      return
+    }
+
+    if (type === 'cmd_arm_2027') {
+      const { mode, rates } = msg
+      if ([0, 1, 2].includes(mode) && Array.isArray(rates) && rates.length === 6 &&
+          rates.every(v => Number.isFinite(v) && Math.abs(v) <= 1)) {
+        writeFrame(encodeCmdArm2027({ mode, rates }, nextSeq))
+      }
       return
     }
 
