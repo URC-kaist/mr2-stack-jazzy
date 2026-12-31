@@ -171,15 +171,19 @@ const ControlPanel = () => {
             <span>URC SIM · {new URLSearchParams(location.search).get('training') === 'vcan' ? 'VCAN' : 'DIRECT'}</span>
             <TrainingRtf />
           </strong>
-          {access && <section className="training-target">
+          {access && <section className="training-access" data-state={access.state}>
             <small role="status">
-              {access.self ? 'You control' : access.owner_role ?? access.state} · {access.reason}
+              {access.self ? 'You control' : access.owner_role ?
+                access.owner_role.toUpperCase() + ' in control' :
+                access.state === 'idle' ? 'Observing' : access.state}
+              {!['connected', 'granted', 'released'].includes(access.reason) &&
+                ' · ' + access.reason.replace(/_/g, ' ')}
             </small>
             {access.state === 'stopped' && location.port === '17830' ?
               <button type="button" onClick={() => control.reset()}>Reset stop</button> :
-              access.self || access.state === 'stopping' ?
+              access.self ?
                 <button type="button" onClick={relinquish}>Release control</button> :
-                <button type="button" disabled={access.state === 'stopped'}
+                <button type="button" disabled={access.state !== 'idle'}
                   onClick={() => control.request('ps5')}>Request control</button>}
             <a href={'/vr' + location.search}>VR</a>
           </section>}

@@ -129,3 +129,59 @@
   font: 500 0.8rem 'DM Mono', monospace;
   white-space: nowrap;
 }
+
+.training-access {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+}
+.training-access small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: .78rem;
+  text-transform: capitalize;
+}
+.training-access[data-state="stopped"] small { color: #ff8d84; }
+.training-access :is(button, a) {
+  font: 600 .8rem 'Space Grotesk', sans-serif;
+  border: 1px solid #235959;
+  background: #103036;
+  color: var(--accent);
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+.training-access a {
+  color: var(--text);
+  background: #1a2637;
+  border-color: #35465d;
+  text-decoration: none;
+}
+.training-access :is(button:enabled, a):hover { border-color: var(--accent); }
+.training-access button:disabled { opacity: .55; cursor: default; }
+
+.control-panel:has(.training-access) {
+  gap: 12px;
+  padding: 16px;
+}
+.control-panel:has(.training-access) .vector-plot {
+  width: min(100%, max(132px, 100vh - 772px));
+  justify-self: center;
+}
+.control-panel:has(.training-access) .estop-section {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: auto;
+}
+@media (max-height: 880px) {
+  .control-panel:has(.training-access) .vector-plot-disconnected { display: none; }
+  .control-panel:has(.training-access) .panel-section:not(.estop-section) { padding: 8px; }
+}
+@media (min-width: 961px) and (max-width: 1199px) {
+  .control-panel:has(.training-access) { width: 240px; }
+  .control-panel:has(.training-access) + .main {
+    width: calc(100% - 240px);
+    margin-left: 240px;
+  }
+}
