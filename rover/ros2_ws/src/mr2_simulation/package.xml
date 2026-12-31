@@ -7,9 +7,6 @@
   <license>MIT</license>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>controller_manager</exec_depend>
-  <exec_depend>gz_msgs_vendor</exec_depend>
-  <exec_depend>gz_ros2_control</exec_depend>
-  <exec_depend>gz_transport_vendor</exec_depend>
   <exec_depend>iproute2</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
@@ -18,12 +15,8 @@
   <exec_depend>mr2_moveit</exec_depend>
   <exec_depend>mr2_rover_control</exec_depend>
   <exec_depend>mr2_rover_description</exec_depend>
-  <exec_depend>mr2_rover_gazebo</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
   <exec_depend>robot_state_publisher</exec_depend>
-  <exec_depend>ros_gz_bridge</exec_depend>
-  <exec_depend>ros_gz_sim</exec_depend>
-  <exec_depend>sdformat_vendor</exec_depend>
   <exec_depend>xacro</exec_depend>
   <export>
     <build_type>ament_python</build_type>

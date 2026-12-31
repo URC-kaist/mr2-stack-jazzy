@@ -526,6 +526,7 @@
       "python3-protobuf"
     ],
     "dev": [
+      "pybind11-dev",
       "ros-jazzy-camera-calibration-parsers",
       "ros-jazzy-ros2-control",
       "ros-jazzy-ros2-controllers",
