@@ -1,6 +1,8 @@
 'use strict'
 
 const http = require('http')
+const { createControl } = require('../runtime/control')
+const { monitor, trainingIdentity } = require('../runtime/training')
 const { execFile } = require('child_process')
 const { promisify } = require('util')
 
@@ -66,12 +68,28 @@ function createGatewayApp(options = {}) {
       getVideoStreams: () => (videoGateway ? videoGateway.getBrowserStreams() : []),
     })
   )
-  const routeRegistry = createWsRouteRegistry({ server })
+  const training = options.training
+  const control = training && createControl({
+    arm: training.arm, link: isLinkAlive, emit: handleDashboardMessage,
+  })
+  let stopMonitor
+  if (control) {
+    serialLink.on('serial_error', control.lost)
+    serialLink.on('close', control.lost)
+  }
+  const routeRegistry = createWsRouteRegistry({
+    server,
+    authorize: training
+      ? request => trainingIdentity(request, training)
+      : options.authorizeUpgrade,
+  })
 
   const wsHub = createWsHub({
     path: '/xbee-ws',
     routeRegistry,
-    onMessage: handleDashboardMessage,
+    onConnect: (ws, req) => control?.connect(ws, trainingIdentity(req, training)),
+    onDisconnect: ws => control?.disconnect(ws),
+    onMessage: (msg, ws) => control ? control.message(ws, msg) : handleDashboardMessage(msg),
     getInitialMessages: () => {
       const messages = [getLinkStatus()]
       for (const rocketM2Client of rocketM2Clients) {
@@ -344,6 +362,7 @@ function createGatewayApp(options = {}) {
 
   async function start() {
     serialLink.start()
+    if (control) stopMonitor = monitor(control, training.uiPort)
     mavproxy = startMavproxy({
       config,
       log,
@@ -452,6 +471,7 @@ function createGatewayApp(options = {}) {
       mavproxy = null
     }
 
+    stopMonitor?.()
     serialLink.stop()
     if (videoGateway) {
       videoGateway.stop()

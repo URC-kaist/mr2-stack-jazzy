@@ -16,7 +16,9 @@ function createWsHub(options = {}) {
 
   const wss = new WebSocketServerImpl({ noServer: true })
   routeRegistry.register(path, wss)
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, request) => {
+    options.onConnect?.(ws, request)
+    ws.on('close', () => options.onDisconnect?.(ws))
     ws.on('message', (data) => {
       let message
       try {
@@ -24,7 +26,7 @@ function createWsHub(options = {}) {
       } catch {
         return
       }
-      onMessage(message)
+      onMessage(message, ws)
     })
 
     for (const message of getInitialMessages()) {
