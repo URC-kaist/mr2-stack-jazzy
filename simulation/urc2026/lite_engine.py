@@ -165,6 +165,8 @@ def run(options):
                 if handler.exception():
                     raise handler.exception()
             if not state.paused:
+                if math.isfinite(state.wheel_stamp):
+                    controller.activate()
                 commands = controller.step(*state.sample(), dt)
                 commands.update(state.targets)
                 world.step(commands)
