@@ -153,7 +153,14 @@ function normalizeStream(raw, index) {
     throw new Error(`streams[${index}].udp_port must be a valid UDP port`)
   }
 
+  const stereo = streamId === 'front_sbs' || raw.stereo != null
+  if (stereo && (raw.stereo?.layout !== 'sbs' || raw.stereo.eye_order !== 'left-right' ||
+      !Number.isInteger(raw.width) || raw.width % 2 !== 0 || !Number.isInteger(raw.height))) {
+    throw new Error(`streams[${index}] requires left-right SBS with even pixel width and explicit height`)
+  }
+
   return {
+    ...(stereo && { stereo: { layout: 'sbs', eye_order: 'left-right' } }),
     stream_id: streamId,
     udp_port: udpPort,
     width: parseOptionalPositiveInt(raw.width, `streams[${index}].width`),
@@ -215,6 +222,7 @@ function listBrowserStreams(videoConfig) {
   return videoConfig.streams
     .map((stream) => ({
       stream_id: stream.stream_id,
+      ...(stream.stereo && { stereo: stream.stereo }),
       source_type: stream.source_type,
       ros_topic: stream.ros_topic,
       ros_encoding: stream.ros_encoding,
