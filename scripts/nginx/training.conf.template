@@ -36,7 +36,7 @@ http {
       proxy_pass http://127.0.0.1:@RADIO@;
     }
     location = /video/streams { proxy_pass http://127.0.0.1:@RADIO@; }
-    location ~ ^/(training/(arm|rtf)|vr|index\.html|arm-2027\.html|assets/.*|vendor/.*|[^/]+\.(js|svg|ico|png))?$ {
+    location ~ ^/(training/(arm|rtf)|vr|index\.html|arm-2027\.html|assets/.*|models/.*|vendor/.*|[^/]+\.(js|svg|ico|png))?$ {
       proxy_pass http://127.0.0.1:@UI@;
     }
     location / { return 404; }

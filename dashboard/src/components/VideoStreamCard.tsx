@@ -100,6 +100,7 @@ function buildDecoderCandidates(message: VideoConfigMessage) {
   const baseConfig: VideoDecoderConfig = {
     codec,
     hardwareAcceleration: 'prefer-hardware',
+    ...(import.meta.env.MODE === 'training' && { optimizeForLatency: true }),
   }
   if (message.width > 0) {
     baseConfig.codedWidth = message.width
