@@ -240,6 +240,9 @@ async function start() {
       if (event.data === 'reset') return frame(0)
       const q = event.data?.positions
       if (!Array.isArray(q) || q.length !== 6 || !q.every(Number.isFinite)) return
+      // Compare with the last drawn pose, so small movements still accumulate.
+      // Only skip WebGL work below 0.05 mm on the rail or 0.0002 rad in rotation.
+      if (q.every((v, i) => Math.abs(v - values['J' + (i + 1)]) < (i ? 0.0002 : 0.00005))) return
       q.forEach((v, i) => { values['J' + (i + 1)] = v })
       joints.forEach(move => move(values))
       scene.updateMatrixWorld()
