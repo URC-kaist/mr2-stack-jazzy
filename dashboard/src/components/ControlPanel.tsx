@@ -1,25 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import ControlEstopSection from './ControlPanel/ControlEstopSection'
 import ControlStatusList from './ControlPanel/ControlStatusList'
 import ControlVectorPlot, { type CmdVel } from './ControlPanel/ControlVectorPlot'
 import { useXbeeGateway } from '../hooks/useXbeeGateway'
-import { trainingArm, type Target } from '../lib/trainingArm'
+import { neutral, trainingArm, type Target } from '../lib/trainingArm'
 import { TrainingTarget } from './TrainingArm'
 import TrainingRtf from './TrainingRtf'
 import './ControlPanel/ControlPanel.css'
 
-const sensitivityScale = {
-  low: 0.2,
-  med: 0.4,
-  high: 0.8,
-} as const
-
-const RADIUS = 0.57725 // meters
+import { rates, speeds as sensitivityScale } from '../vr/input'
 
 const arm = import.meta.env.MODE === 'training' ? trainingArm : null
 
 const ControlPanel = () => {
   const { gateway } = useXbeeGateway()
+  const { control } = gateway
+  const access = useSyncExternalStore(control.subscribe, control.snapshot)
   const cmdVelRef = useRef<CmdVel>({ x: 0, y: 0, yaw: 0 })
   const [sensitivity, setSensitivity] = useState<'low' | 'med' | 'high'>('med')
   const [cmdVel, setCmdVel] = useState<CmdVel>({ x: 0, y: 0, yaw: 0 })
@@ -50,30 +46,39 @@ const ControlPanel = () => {
     setGamepadConnected(false)
   }, [stopMotion])
 
+  const relinquish = useCallback(() => {
+    release()
+    control.release()
+  }, [control, release])
+
   const switchTarget = useCallback((next: Target) => {
     if (!arm || next === arm.target) return
     const index = gamepadIndexRef.current
     const pad = index === null ? undefined : navigator.getGamepads?.()[index]
     if (index !== null && (!pad?.connected || document.hidden || !gateway.isConnected())) {
-      release()
+      relinquish()
       return
     }
     stopMotion()
     arm.switchTo(next, pad ?? undefined)
     setTarget(next)
     setWaiting(arm.waitingForNeutral)
-  }, [gateway, release, stopMotion])
+  }, [gateway, relinquish, stopMotion])
 
   useEffect(() => {
     if (arm) arm.releasePad = release
+    const unsubscribe = control.subscribe(() => {
+      if (!control.snapshot()?.self) release()
+    })
     const heartbeat = window.setInterval(() => gateway.sendHeartbeat(), 500)
     const drive = window.setInterval(() => {
+      if (!control.allowed()) return
       if (arm?.repeatJog(gateway)) return
       if (gamepadIndexRef.current === null || document.hidden) return
       if (arm?.waitingForNeutral) return
       if (arm && arm.target !== 'drive') {
         const pad = navigator.getGamepads?.()[gamepadIndexRef.current]
-        if (!pad?.connected) return release()
+        if (!pad?.connected) return relinquish()
         arm.send(gateway, pad)
         return
       }
@@ -85,10 +90,10 @@ const ControlPanel = () => {
       })
     }, 50)
     const handleVisibility = () => {
-      if (document.hidden) release()
+      if (document.hidden) relinquish()
     }
     const off = gateway.onConnectionStatus((connected) => {
-      if (!connected) release()
+      if (!connected) relinquish()
     })
     const updateGamepads = () => {
       const pads = navigator.getGamepads?.() ?? []
@@ -98,13 +103,14 @@ const ControlPanel = () => {
       }
       setGamepads(list)
       const selected = gamepadIndexRef.current
-      if (selected !== null && !pads[selected]?.connected) release()
+      if (selected !== null && !pads[selected]?.connected) relinquish()
     }
     updateGamepads()
     document.addEventListener('visibilitychange', handleVisibility)
     window.addEventListener('gamepadconnected', updateGamepads)
     window.addEventListener('gamepaddisconnected', updateGamepads)
-    window.addEventListener('pagehide', release)
+    window.addEventListener('pagehide', relinquish)
+    window.addEventListener('blur', relinquish)
     return () => {
       if (arm) arm.releasePad = null
       off()
@@ -113,10 +119,12 @@ const ControlPanel = () => {
       document.removeEventListener('visibilitychange', handleVisibility)
       window.removeEventListener('gamepadconnected', updateGamepads)
       window.removeEventListener('gamepaddisconnected', updateGamepads)
-      window.removeEventListener('pagehide', release)
-      release()
+      window.removeEventListener('pagehide', relinquish)
+      window.removeEventListener('blur', relinquish)
+      unsubscribe()
+      relinquish()
     }
-  }, [gateway, release])
+  }, [control, gateway, release, relinquish])
 
   useEffect(() => {
     let frame = 0
@@ -126,11 +134,13 @@ const ControlPanel = () => {
     const stick = (v: number) => (Math.abs(v) < 0.08 ? 0 : clamp(v))
     const tick = () => {
       const index = gamepadIndexRef.current
-      if (index !== null) {
+      if (index === null) control.poll(true)
+      else {
         const pad = navigator.getGamepads?.()[index]
         if (!pad?.connected || document.hidden) {
-          release()
+          relinquish()
         } else {
+          control.poll(neutral(pad) && pad.buttons.every(b => !b.pressed))
           if (arm) {
             const blocked = arm.waitingForNeutral
             const nextTarget = arm.pollTarget(pad)
@@ -139,11 +149,9 @@ const ControlPanel = () => {
           }
           if (!arm || (!arm.waitingForNeutral && arm.target === 'drive')) {
             const trigger = clamp(pad.buttons[7]?.value ?? 0) - clamp(pad.buttons[6]?.value ?? 0)
-            const next = {
-              x: -stick(pad.axes[2]) * scale,
-              y: clamp(trigger - stick(pad.axes[3])) * scale,
-              yaw: -stick(pad.axes[0]) * scale / RADIUS,
-            }
+            const [y, x, yaw] = rates('drive',
+              [-stick(pad.axes[2]), clamp(trigger - stick(pad.axes[3])), 0, stick(pad.axes[0])], scale)
+            const next = { x, y, yaw }
             cmdVelRef.current = next
             setCmdVel(next)
           }
@@ -153,7 +161,7 @@ const ControlPanel = () => {
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [sensitivity, release, switchTarget])
+  }, [control, sensitivity, relinquish, switchTarget])
 
   return (
     <aside className="control-panel">
@@ -163,6 +171,18 @@ const ControlPanel = () => {
             <span>URC SIM · {new URLSearchParams(location.search).get('training') === 'vcan' ? 'VCAN' : 'DIRECT'}</span>
             <TrainingRtf />
           </strong>
+          {access && <section className="training-target">
+            <small role="status">
+              {access.self ? 'You control' : access.owner_role ?? access.state} · {access.reason}
+            </small>
+            {access.state === 'stopped' && location.port === '17830' ?
+              <button type="button" onClick={() => control.reset()}>Reset stop</button> :
+              access.self || access.state === 'stopping' ?
+                <button type="button" onClick={relinquish}>Release control</button> :
+                <button type="button" disabled={access.state === 'stopped'}
+                  onClick={() => control.request('ps5')}>Request control</button>}
+            <a href={'/vr' + location.search}>VR</a>
+          </section>}
           {arm && <TrainingTarget target={target} waiting={waiting} onChange={switchTarget} />}
         </>
       )}
@@ -175,6 +195,8 @@ const ControlPanel = () => {
         selectedGamepadIndex={gamepadIndex}
         onSelectGamepad={(value) => {
           release()
+          control.disarm()
+          if (value === null) control.release()
           if (value !== null && !document.hidden && gateway.isConnected()) {
             arm?.bindPad(navigator.getGamepads?.()[value] ?? undefined)
             gamepadIndexRef.current = value

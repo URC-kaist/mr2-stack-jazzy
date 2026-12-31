@@ -8,10 +8,7 @@ cd ../../base/gateway
 if [[ ! -d node_modules/serialport ]]; then npm ci --no-audit --no-fund; fi
 cd ../../dashboard
 if [[ ! -x node_modules/.bin/vite ]]; then npm ci --no-audit --no-fund; fi
-export VITE_XBEE_WS_URL=ws://127.0.0.1:17831/xbee-ws
-export VITE_VIDEO_WS_URL=ws://127.0.0.1:17831/video-ws
 export VITE_VIDEO_STREAMS_URL=/video/streams
-export VITE_ROSBRIDGE_URL=ws://127.0.0.1:17830/rosbridge-ws
 options=()
 if [[ -f "$here/state/vite.config.local.mjs" ]]; then
     options+=(--config "$here/state/vite.config.local.mjs")

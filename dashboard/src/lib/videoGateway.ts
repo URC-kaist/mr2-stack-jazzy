@@ -1,3 +1,4 @@
+import { trainingSocket } from './trainingSocket'
 import { decodeVideoMessage, type VideoGatewayMessage } from './videoProtocol'
 
 export type VideoStreamInfo = {
@@ -27,6 +28,7 @@ const RECONNECT_BASE_MS = 500
 const RECONNECT_MAX_MS = 5000
 
 function resolveVideoGatewayUrl() {
+  if (import.meta.env.MODE === 'training') return trainingSocket('/video-ws')
   const explicit = import.meta.env.VITE_VIDEO_WS_URL as string | undefined
   if (explicit) return explicit
   if (typeof window === 'undefined') {

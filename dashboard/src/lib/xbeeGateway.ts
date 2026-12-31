@@ -1,3 +1,6 @@
+import { trainingSocket } from './trainingSocket'
+import { Control, type ControlMessage } from './control'
+
 export type CmdDrive = {
   linear_x_m_s: number
   linear_y_m_s: number
@@ -127,6 +130,7 @@ type RawRocketM2Status = {
 } & RocketM2Status
 
 type GatewayMessage =
+  | ControlMessage
   | RawTelemBattery
   | RawTelemNav
   | RawBaseStatus
@@ -140,6 +144,7 @@ const RECONNECT_BASE_MS = 500
 const RECONNECT_MAX_MS = 5000
 
 const resolveGatewayUrl = () => {
+  if (import.meta.env.MODE === 'training') return trainingSocket(DEFAULT_PATH)
   const explicit = import.meta.env.VITE_XBEE_WS_URL as string | undefined
   if (explicit) {
     return explicit
@@ -152,6 +157,7 @@ const resolveGatewayUrl = () => {
 }
 
 class XbeeGatewayClient {
+  readonly control = new Control(body => this.send(body))
   private ws: WebSocket | null = null
   private connected = false
   private lastRxAt = 0
@@ -191,6 +197,7 @@ class XbeeGatewayClient {
     this.ws.addEventListener('close', () => {
       this.connected = false
       this.ws = null
+      this.control.disconnected()
       this.stopHeartbeatMonitor()
       this.emitConnectionStatus(false)
       this.scheduleReconnect()
@@ -246,6 +253,9 @@ class XbeeGatewayClient {
         for (const listener of this.linkListeners) {
           listener(message)
         }
+      } else if (message.type === 'control_state' || message.type === 'control_granted' ||
+          message.type === 'control_denied') {
+        this.control.receive(message)
       }
     })
   }
@@ -297,7 +307,7 @@ class XbeeGatewayClient {
   }
 
   sendCmdDrive(cmd: CmdDrive) {
-    this.send({
+    this.control.command({
       type: 'cmd_drive',
       linear_x_m_s: cmd.linear_x_m_s,
       linear_y_m_s: cmd.linear_y_m_s,
@@ -306,32 +316,32 @@ class XbeeGatewayClient {
   }
 
   sendCmdArmTwist(cmd: CmdArmTwist) {
-    this.send({
+    this.control.command({
       type: 'cmd_arm_twist',
       ...cmd,
     })
   }
 
   sendCmdArmGripper(cmd: CmdArmGripper) {
-    this.send({
+    this.control.command({
       type: 'cmd_arm_gripper',
       position_norm: cmd.position_norm,
     })
   }
 
   sendCmdArm2027(mode: 0 | 1 | 2, rates = [0, 0, 0, 0, 0, 0]) {
-    this.send({ type: 'cmd_arm_2027', mode: rates.some(Boolean) ? mode : 0, rates })
+    this.control.command({ type: 'cmd_arm_2027', mode: rates.some(Boolean) ? mode : 0, rates })
   }
 
   sendCmdArmJoint(cmd: CmdArmJoint) {
-    this.send({
+    this.control.command({
       type: 'cmd_arm_joint',
       velocities_rad_s: cmd.velocities_rad_s,
     })
   }
 
   sendCmdCameraTurret(cmd: CmdCameraTurret) {
-    this.send({
+    this.control.command({
       type: 'cmd_camera_turret',
       x: cmd.x,
       y: cmd.y,
@@ -344,7 +354,7 @@ class XbeeGatewayClient {
   }
 
   sendMissionControl(control: MissionControl) {
-    this.send({
+    this.control.command({
       type: 'mission_control',
       command: control.command,
       clear_costmap: control.clear_costmap,
