@@ -111,7 +111,7 @@ def controls(mode, video_file=None, *, arm="none", model=None, gazebo_stats=Fals
         session = Session(f"http://{HOST}:{UI_PORT}/?training={mode}", stack)
         folder = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="mr2-xbee-")))
         if lite_stats:
-            session.url += "&engine=lite"
+            session.url += f"&engine=lite&year={year}"
         if arm != "none":
             session.url += f"&arm={arm}"
         arm_args = []

@@ -4,7 +4,8 @@ import argparse
 
 def parse_args(args=None, *, standalone=False):
     parser = argparse.ArgumentParser(prog="lite_engine.py" if standalone else "run-lite.sh",
-                                     allow_abbrev=False)
+                                     allow_abbrev=False, description="MR2 MuJoCo Lite",
+                                     epilog=None if standalone else "Use run-lite.sh --build to rebuild without starting.")
     parser.add_argument("mode", choices=("direct", "vcan"), nargs="?", default="direct")
     parser.add_argument("--year", choices=("2026", "2027"), default="2027")
     parser.add_argument("--arm", choices=("none", "legacy", "2027"), default="none")

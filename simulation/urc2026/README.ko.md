@@ -1,10 +1,25 @@
 # URC Equipment Servicing · 2026·2027 주행 훈련
 
-Gazebo Harmonic에서 연식별 차체를 조종한다. 기본값은 `--year 2027`이다. 대회 환경은 두 모델 모두 URC 2026이다. 처음에는 로버 앞쪽 2.6 m에 착륙정이 있다. 두 모드 모두 기존 MR2 대시보드, 브라우저 Gamepad API, Base Gateway, 가상 XBee와 실차 주행 컨트롤러를 사용한다.
+MuJoCo Lite 또는 Gazebo Harmonic에서 연식별 차체를 조종한다. 기본값은 `--year 2027`이다. 대회 환경은 두 모델 모두 URC 2026이다. 처음에는 로버 앞쪽 2.6 m에 착륙정이 있다. 두 모드 모두 기존 MR2 대시보드, 브라우저 Gamepad API, Base Gateway, 가상 XBee와 실차 주행 컨트롤러를 사용한다.
 
 [로버 모델과 제어 설정](../../rover/ros2_ws/src/mr2_rover_description/README.md)은 연식별로 관리한다. [시뮬레이션 패키지](../../rover/ros2_ws/src/mr2_simulation/README.md)는 Gazebo 실행과 환경 설정을 담당한다. 이 디렉토리에서 착륙정과 대시보드, 게임패드, 가상 XBee를 함께 실행한다.
 
-## 시작하기
+## MuJoCo Lite와 Quest 3S
+
+저장소 루트에서 신형 팔과 전방 양안 카메라, 손목 카메라를 함께 켠다.
+
+```bash
+./simulation/urc2026/run-lite.sh direct --year 2027 --arm 2027 --cameras sbs
+```
+
+- 개발 환경에 ROS 2 Jazzy, Node와 npm, socat, pybind11-dev, python3-venv, OpenCV, Pillow, GStreamer의 x264·RTP 플러그인이 필요하다. 첫 실행 시 필요한 ROS 패키지와 대시보드를 빌드하고 `state/lite-venv`에 MuJoCo 3.4.0을 설치한다. 코드나 브랜치를 바꾸면 `./simulation/urc2026/run-lite.sh --build`로 갱신한다.
+- 인자를 생략하면 `direct --year 2027 --arm none --cameras all --headless`다. `vcan`을 선택하면 기존 CanHW와 Device가 훈련용 `vcan83`을 사용한다. 2027 팔은 두 모드에서 같은 관절 위치 명령을 받는다. 2026 차체에는 `none` 또는 `legacy`를 사용한다.
+- `--gui`는 MuJoCo 뷰어를 열고 `--no-browser`는 브라우저 자동 열기만 생략한다. `--cameras off|front|all|sbs`에서 `all`과 `sbs`는 팔이 달렸을 때 손목 카메라도 켠다. `sbs`는 임시 간격 64 mm의 전방 좌우 영상을 하나로 인코딩한다. 모니터에는 왼쪽 영상만 표시한다.
+- 대시보드에서 PS5를 선택하고 **Request control**을 누른 다음 스틱과 버튼을 중립으로 둔다. VR이 조종을 요청하면 먼저 기존 권한을 회수하고 주행과 팔이 실제로 멈췄는지 확인한다. 연결을 복구한 후에는 다시 권한을 요청해야 한다.
+- Quest 브라우저에서는 인증된 훈련 프록시의 `/vr`로 접속한다. `scripts/serve_training_https.bash --help`에서 LAN HTTPS와 USB 루프백 옵션을 확인한다. LAN은 브라우저가 신뢰하는 인증서, USB는 ADB 역방향 포워딩을 쓴다. 두 경로 모두 별도 nginx 인증 파일이 필요하다. 로컬 내부 포트 17830과 17831은 외부에 공개하지 않는다.
+- **Enter VR**로 입장해 A로 권한을 요청하고 B로 반납한다. X는 주행·관절·말단 모드를 순환하고 Y는 정지한다. VR 팔 조작은 2027 팔에서만 지원한다. Ctrl+C로 훈련을 종료한다.
+
+## Gazebo 시작하기
 
 Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic, Bullet Featherstone, MR2 개발 환경, Node.js와 npm, socat, iproute2, Python OpenCV ArUco와 NumPy, Pillow, Liberation Sans Narrow와 DejaVu Sans 글꼴이 필요하다. 영상에는 GStreamer의 x264enc, rtph264pay, rtpjitterbuffer, rtph264depay, h264parse와 H.264 WebCodecs를 지원하는 브라우저가 필요하다. 저장소 루트에서 다음 두 명령 중 하나를 실행한다.
 
