@@ -1,0 +1,10 @@
+<library path="mr2_rover_gazebo">
+  <class name="mr2_rover_gazebo/Motors" type="mr2_rover_gazebo::Motors"
+         base_class_type="gz_ros2_control::GazeboSimSystemInterface">
+    <description>GIM6010-36 position profiles and current-limited RS06 velocity loops.</description>
+  </class>
+  <class name="mr2_rover_gazebo/ArmMotors" type="mr2_rover_gazebo::ArmMotors"
+         base_class_type="gz_ros2_control::GazeboSimSystemInterface">
+    <description>Position servo model for the optional legacy training arm.</description>
+  </class>
+</library>
