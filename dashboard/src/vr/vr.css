@@ -1,0 +1,14 @@
+.vr { max-width: 1160px; margin: auto; padding: 4vw; color: #d7e2eb; }
+.vr header, .vr-actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.vr header { justify-content: space-between; letter-spacing: .06em; }
+.vr header, .vr a { color: #6cdfc2; }
+.vr h1 { font-size: clamp(2rem,5vw,3.5rem); margin: 1em 0 0; }
+.vr h2 { font-size: 1rem; }
+.vr button, .vr select { background: #162731; color: inherit; font-size: 1rem;
+  border: 1px solid #475d68; border-radius: .5rem; padding: .65rem 1rem; cursor: pointer; }
+.vr button:first-child { background: #6cdfc2; color: #05130f; font-weight: bold; }
+.vr button:last-child { margin-left: auto; color: #ff9988; }
+.vr button:disabled { opacity: .5; cursor: default; }
+.vr-media { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; }
+.vr article:only-child { grid-column: 1/-1; }
+@media (max-width: 640px) { .vr-media { grid-template-columns: 1fr; } }

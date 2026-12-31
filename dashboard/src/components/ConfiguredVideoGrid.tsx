@@ -92,7 +92,7 @@ const ConfiguredVideoGrid = ({
       <div className="video-feed-item" key={stream.stream_id}>
         <div className="video-feed-item-header">
           <span className="video-feed-label">
-            {stream.display.label || stream.stream_id}
+            {stream.stereo ? 'Front · Left eye' : stream.display.label || stream.stream_id}
           </span>
           {showStreamControls && (
             <button
@@ -107,7 +107,7 @@ const ConfiguredVideoGrid = ({
         </div>
         <VideoStreamCard
           stream={stream}
-          videoWidth={stream.width ?? 320}
+          videoWidth={(stream.width ?? 320) / (stream.stereo ? 2 : 1)}
           videoHeight={stream.height ?? 180}
         />
       </div>
