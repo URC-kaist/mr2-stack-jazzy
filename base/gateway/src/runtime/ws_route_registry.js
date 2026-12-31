@@ -24,7 +24,7 @@ function createWsRouteRegistry(options = {}) {
   server.on('upgrade', (request, socket, head) => {
     const pathname = resolvePath(request)
     const entry = routes.get(pathname)
-    if (!entry) {
+    if (!entry || (options.authorize && !options.authorize(request))) {
       rejectUpgrade(socket)
       return
     }
