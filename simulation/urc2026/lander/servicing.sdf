@@ -1,0 +1,57 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <world name="empty_world">
+    <physics name="service" type="ode">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1</real_time_factor>
+    </physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+    <plugin filename="gz-sim-navsat-system" name="gz::sim::systems::NavSat"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors"><render_engine>ogre2</render_engine></plugin>
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model><world_frame_orientation>ENU</world_frame_orientation>
+      <latitude_deg>38.406739</latitude_deg><longitude_deg>-110.791394</longitude_deg><elevation>0</elevation>
+    </spherical_coordinates>
+    <scene><grid>false</grid><ambient>0.58 0.60 0.65 1</ambient><background>0.51 0.73 0.92 1</background><shadows>true</shadows></scene>
+    <light name="sun" type="directional"><pose>0 0 12 0 0 0</pose><cast_shadows>true</cast_shadows>
+      <diffuse>0.88 0.84 0.77 1</diffuse><specular>0.3 0.3 0.3 1</specular><direction>0.48 0.45 -0.8</direction>
+    </light>
+    <model name="desert"><static>true</static><link name="ground">
+      <collision name="surface">
+        <geometry><plane><normal>0 0 1</normal><size>100 100</size></plane></geometry>
+        <!-- Match the V3 wheel contact settings in new_rover.sdf. -->
+        <surface>
+          <friction>
+            <torsional><coefficient>0.005</coefficient></torsional>
+            <bullet><friction>1.0</friction><friction2>1.0</friction2></bullet>
+          </friction>
+        </surface>
+      </collision>
+      <visual name="sand"><geometry><plane><normal>0 0 1</normal><size>100 100</size></plane></geometry>
+        <material><ambient>0.65 0.44 0.32 1</ambient><diffuse>0.65 0.44 0.32 1</diffuse></material>
+      </visual>
+    </link></model>
+    <include><uri>model://urc_lander</uri><name>urc_lander</name><pose>2.6 0 0 0 0 -1.57079633</pose></include>
+    <include><uri>model://urc_lander/sample_cache.sdf</uri><name>sample_cache</name><pose relative_to="urc_lander::tray">0 0.148 -0.060 0 0 1.57079633</pose></include>
+  <!-- generated tubes -->
+    <include><uri>model://urc_lander/rack_tube.sdf</uri><name>tube_1_4</name><pose relative_to="sample_cache">-0.02 0.03 0.014 0 0 0</pose></include>
+    <include><uri>model://urc_lander/rack_tube.sdf</uri><name>tube_1_5</name><pose relative_to="sample_cache">0 0.03 0.014 0 0 0</pose></include>
+    <include><uri>model://urc_lander/rack_tube.sdf</uri><name>tube_1_7</name><pose relative_to="sample_cache">-0.00040426764 0.045201606 0.016991549 0 0.49479254 -0.35985527</pose></include>
+    <include><uri>model://urc_lander/rack_tube.sdf</uri><name>tube_2_2</name><pose relative_to="sample_cache">-0.06 0.01 0.014 0 0 0</pose></include>
+    <include><uri>model://urc_lander/rack_tube.sdf</uri><name>tube_2_3</name><pose relative_to="sample_cache">-0.04 0.01 0.014 0 0 0</pose></include>
+    <include><uri>model://urc_lander/rack_tube.sdf</uri><name>tube_2_5</name><pose relative_to="sample_cache">0 0.01 0.014 0 0 0</pose></include>
+    <include><uri>model://urc_lander/rack_tube.sdf</uri><name>tube_2_8</name><pose relative_to="sample_cache">0.06 0.01 0.014 0 0 0</pose></include>
+    <include><uri>model://urc_lander/rack_tube.sdf</uri><name>tube_3_1</name><pose relative_to="sample_cache">-0.08 -0.01 0.014 0 0 0</pose></include>
+    <include><uri>model://urc_lander/rack_tube.sdf</uri><name>tube_3_3</name><pose relative_to="sample_cache">-0.04 -0.01 0.014 0 0 0</pose></include>
+    <include><uri>model://urc_lander/rack_tube.sdf</uri><name>tube_3_5</name><pose relative_to="sample_cache">0 -0.01 0.014 0 0 0</pose></include>
+    <include><uri>model://urc_lander/rack_tube.sdf</uri><name>tube_3_6</name><pose relative_to="sample_cache">0.02 -0.01 0.014 0 0 0</pose></include>
+    <include><uri>model://urc_lander/rack_tube.sdf</uri><name>tube_3_8</name><pose relative_to="sample_cache">0.06 -0.01 0.014 0 0 0</pose></include>
+    <include><uri>model://urc_lander/rack_tube.sdf</uri><name>tube_4_2</name><pose relative_to="sample_cache">-0.06 -0.03 0.014 0 0 0</pose></include>
+    <include><uri>model://urc_lander/rack_tube.sdf</uri><name>tube_4_4</name><pose relative_to="sample_cache">-0.02 -0.03 0.014 0 0 0</pose></include>
+    <include><uri>model://urc_lander/rack_tube.sdf</uri><name>tube_4_7</name><pose relative_to="sample_cache">0.04 -0.03 0.014 0 0 0</pose></include>
+  <!-- end generated tubes -->
+  </world>
+</sdf>

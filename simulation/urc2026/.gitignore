@@ -1,0 +1,5 @@
+/state/
+/lander/geometry.json
+/lander/urc_lander/*
+!/lander/urc_lander/model.config
+__pycache__/

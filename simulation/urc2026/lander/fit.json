@@ -1,0 +1,17 @@
+{
+  "wheelbase": 0.95386,
+  "track": 0.6504,
+  "diameter": 0.34,
+  "lander": {
+    "side": 0.529,
+    "base": 0.507,
+    "eave": 1.44,
+    "height": 1.906,
+    "footRadius": 0.797
+  },
+  "valveTip": [
+    0.187,
+    -0.959,
+    0.488
+  ]
+}
