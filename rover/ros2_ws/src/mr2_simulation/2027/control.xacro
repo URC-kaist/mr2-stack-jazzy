@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="new_rover_gazebo_control">
+    <xacro:macro name="module_interfaces" params="prefix">
+      <xacro:property name="gim" value="${devices['steering_' + prefix]}"/>
+      <joint name="${prefix}_steering_joint">
+        <command_interface name="position"/>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+        <param name="speed">${steer_speed}</param>
+        <param name="travel">${drive['max_steer']}</param>
+        <param name="acceleration">${gim['profile_acceleration_deg_s2'] * pi / 180}</param>
+        <param name="deceleration">${gim['profile_deceleration_deg_s2'] * pi / 180}</param>
+      </joint>
+      <joint name="${prefix}_wheel_joint">
+        <command_interface name="velocity"/>
+        <state_interface name="velocity"/>
+        <state_interface name="position"/>
+        <state_interface name="effort"/>
+        <param name="speed">${wheel_speed}</param>
+        <param name="acceleration">${rs['acceleration_rad_s2']}</param>
+        <param name="torque_limit">${wheel_torque}</param>
+        <param name="kp">${rs['velocity_kp'] * drive_kt}</param>
+        <param name="ki">${rs['velocity_ki'] * drive_kt * xacro.load_yaml(sim_config + '/motors.yaml')['assumed_loop_hz']}</param>
+      </joint>
+    </xacro:macro>
+    <ros2_control name="NewRoverMotors" type="system">
+      <hardware>
+        <plugin>mr2_rover_gazebo/Motors</plugin>
+      </hardware>
+      <joint name="left_rocker_joint">
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+      </joint>
+      <!-- Bullet enforces the physical constraint. Both angles are measured. -->
+      <joint name="right_rocker_joint" mimic="false">
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+      </joint>
+      <xacro:module_interfaces prefix="fl"/>
+      <xacro:module_interfaces prefix="fr"/>
+      <xacro:module_interfaces prefix="rl"/>
+      <xacro:module_interfaces prefix="rr"/>
+    </ros2_control>
+  </xacro:macro>
+</robot>

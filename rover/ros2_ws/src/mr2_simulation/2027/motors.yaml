@@ -1,0 +1,6 @@
+# Gazebo only. Model the inner PI loop independently of the physics step.
+assumed_loop_hz: 1000.0
+# Temporary servo capacities for lifting the extended arm under gravity.
+arm_effort_nm:
+  J2: 100
+  J3: 80

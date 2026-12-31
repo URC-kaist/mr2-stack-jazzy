@@ -1,0 +1,6 @@
+# Loaded after controllers/drive.yaml. The chassis has no thermal model.
+rover_controller:
+  ros__parameters:
+    thermal_protection:
+      enabled: false
+    odom_use_vector_fit: true

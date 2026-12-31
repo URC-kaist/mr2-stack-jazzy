@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Simulation-only position targets. No provisional motor IDs on the CAN bus. -->
+  <xacro:macro name="sim_axis" params="name initial:=0 speed:=1">
+    <gazebo>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>${name}</joint_name>
+        <topic>/arm_2027/${name}/cmd_pos</topic>
+        <use_velocity_commands>true</use_velocity_commands>
+        <cmd_max>${speed}</cmd_max><cmd_min>${-speed}</cmd_min>
+        <initial_position>${initial}</initial_position>
+      </plugin>
+    </gazebo>
+  </xacro:macro>
+  <xacro:sim_axis name="J1" speed="${motors['rail']['speed_m_s']}"/>
+  <xacro:sim_axis name="J2"/>
+  <xacro:sim_axis name="J3" initial="${pi/2}"/>
+  <xacro:sim_axis name="J4"/>
+  <xacro:sim_axis name="J5"/>
+  <xacro:sim_axis name="J6"/>
+  <gazebo>
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>/arm_2027/states</topic>
+      <joint_name>J1</joint_name><joint_name>J2</joint_name><joint_name>J3</joint_name>
+      <joint_name>J4</joint_name><joint_name>J5</joint_name><joint_name>J6</joint_name>
+      <joint_name>left_jaw_slide</joint_name><joint_name>right_jaw_slide</joint_name>
+      <joint_name>left_rod_pivot</joint_name><joint_name>right_rod_pivot</joint_name>
+    </plugin>
+  </gazebo>
+</robot>

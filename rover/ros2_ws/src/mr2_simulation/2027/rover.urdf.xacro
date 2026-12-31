@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="new_rover">
+  <xacro:arg name="camera_config" default=""/>
+  <xacro:arg name="training_bus" default=""/>
+  <xacro:property name="sim_config" value="$(find mr2_simulation)/2027"/>
+  <xacro:include filename="$(find mr2_rover_description)/2027/rover.urdf.xacro"/>
+  <xacro:if value="${'$(arg training_arm)' == '2027'}">
+    <xacro:include filename="arm.xacro"/>
+  </xacro:if>
+  <xacro:property name="legacy" value="${'$(arg training_arm)' == 'legacy'}"/>
+  <xacro:include filename="../common/wheel_contact.xacro"/>
+  <xacro:include filename="control.xacro"/>
+  <xacro:new_rover_gazebo_control/>
+  <xacro:if value="${legacy}">
+    <xacro:include filename="legacy_arm.xacro"/>
+  </xacro:if>
+  <xacro:include filename="../common/sensors.xacro"/>
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>${cfg}</parameters>
+      <parameters>${config}/chassis/geometry.yaml</parameters>
+      <parameters>${sim_config}/overrides.yaml</parameters>
+      <xacro:if value="${legacy}">
+        <parameters>$(find mr2_rover_description)/2026/controllers/arm.yaml</parameters>
+      </xacro:if>
+    </plugin>
+  </gazebo>
+  <xacro:if value="${len('$(arg training_bus)') > 0}">
+    <xacro:include filename="$(find mr2_rover_description)/2027/hardware/can.xacro"/>
+    <xacro:rover_can_ros2_control name="RoverCanSystem" can_iface="$(arg training_bus)" enable_manipulator_module="${legacy}"/>
+  </xacro:if>
+</robot>

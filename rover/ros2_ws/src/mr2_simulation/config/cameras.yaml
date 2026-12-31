@@ -1,0 +1,30 @@
+# Provisional mounts relative to base_chassis, metres (X forward, Y left, Z up).
+# Positive pitch looks down. Positive yaw turns left. Angles in degrees.
+front:
+  # Offset to keep the folded wrist out of the approach sightline.
+  legacy_xyz: [0.31, 0.17, 0.12]
+  xyz: [0.31, 0, 0.12]
+  pitch_deg: 0
+  yaw_deg: 0
+  hfov_deg: 100
+  width: 640
+  height: 360
+  fps: 15
+  udp_port: 17900
+  bitrate_kbps: 1500
+wrist:
+  # Temporary 2027 pose relative to gripper_link, looking along local +Z.
+  arm_2027:
+    xyz: [-0.075, 0, 0.03]
+    yaw_deg: 0
+    pitch_deg: -65
+  # 2026 arm, relative to arm_l6.
+  xyz: [0.105, 0, 0.092]
+  pitch_deg: 29
+  yaw_deg: 0
+  hfov_deg: 88
+  width: 480
+  height: 270
+  fps: 15
+  udp_port: 17906
+  bitrate_kbps: 900

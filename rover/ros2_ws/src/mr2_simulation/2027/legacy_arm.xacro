@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="$(find mr2_rover_description)/2026/arm/manipulator.xacro"/>
+  <xacro:include filename="$(find mr2_rover_description)/2026/hardware/arm.xacro"/>
+    <xacro:if value="${legacy}">
+      <xacro:include filename="$(find mr2_simulation)/2026/legacy_arm_mount.xacro"/>
+      <xacro:training_arm/>
+      <xacro:if value="${len('$(arg training_bus)') == 0}">
+        <xacro:include filename="$(find mr2_simulation)/2026/arm_control.xacro"/>
+        <xacro:training_arm_control/>
+      </xacro:if>
+    </xacro:if>
+</robot>

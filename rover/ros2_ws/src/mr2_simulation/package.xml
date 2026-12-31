@@ -18,6 +18,7 @@
   <exec_depend>mr2_moveit</exec_depend>
   <exec_depend>mr2_rover_control</exec_depend>
   <exec_depend>mr2_rover_description</exec_depend>
+  <exec_depend>mr2_rover_gazebo</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
   <exec_depend>robot_state_publisher</exec_depend>
   <exec_depend>ros_gz_bridge</exec_depend>
