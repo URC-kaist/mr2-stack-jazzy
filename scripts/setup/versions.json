@@ -632,7 +632,7 @@
   },
   "npm_locks": {
     "base/gateway/package-lock.json": "e55d7ea2655833cf02ebcce10b0fcf1d1e08d117e526b16275467283ec10d07d",
-    "dashboard/package-lock.json": "6dd99b51618904ef617b64aebf6b2e2bc011a26fde9455061eb5bb560bfe3196"
+    "dashboard/package-lock.json": "89d616567b6944cceab088bab34dd193f09028a2a7c6adbae5c3fc2830c643d2"
   },
   "gpu_library_aliases": {
     "libcudart.3eda8113.so.13": {
