@@ -112,9 +112,34 @@ class Dashboard(SimpleHTTPRequestHandler):
         except (ConnectionError, TimeoutError):
             return
 
+    def lite_stats(self):
+        from lite_feedback import read_stats
+        return read_stats(self.server.lite_stats)
+
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path.rstrip("/") == "/vr":
+            self.path = "/index.html"
+            return super().do_GET()
+        if path == "/internal/control-feedback":
+            if not self.server.lite_stats:
+                return self.send_error(404)
+            sample = self.lite_stats()
+            sample.pop("rtf")
+            data = json.dumps(sample).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if path == "/training/rtf":
+            if self.server.lite_stats:
+                def latest():
+                    stats = self.lite_stats()
+                    return time.monotonic(), {"rtf": stats["rtf"], "paused": stats["paused"]}
+                return self.stream_samples(latest, 0.5)
             return self.stream_samples(lambda: self.server.rtf, 0.5)
         if path == "/training/arm":
             if not self.server.arm_enabled:
@@ -148,6 +173,7 @@ if __name__ == "__main__":
     parser.add_argument("gateway", type=int)
     parser.add_argument("directory")
     parser.add_argument("--gazebo-stats", action="store_true")
+    parser.add_argument("--lite-stats")
     arm = parser.add_mutually_exclusive_group()
     arm.add_argument("--arm", type=float, nargs=2, metavar=("DRIVE_LIMIT", "JAW_TRAVEL"))
     arm.add_argument("--arm-2027", action="store_true")
@@ -155,6 +181,7 @@ if __name__ == "__main__":
     with ThreadingHTTPServer(
         ("127.0.0.1", args.port), partial(Dashboard, directory=args.directory)
     ) as server:
+        server.lite_stats = args.lite_stats
         server.gateway_port = args.gateway
         server.modern = args.arm_2027
         server.arm_enabled = server.modern or args.arm is not None
