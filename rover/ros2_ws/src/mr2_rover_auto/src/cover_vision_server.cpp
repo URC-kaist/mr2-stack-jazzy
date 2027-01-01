@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "mr2_rover_auto/gps_to_map.hpp"
+#include "mr2_rover_auto/nav2_goal.hpp"
 
 using namespace std::chrono_literals;
 
@@ -347,6 +348,7 @@ private:
   NavOutcome run_navigate_to_pose(
     const std::shared_ptr<GoalHandleCV> & goal_handle,
     const geometry_msgs::msg::PoseStamped & pose_map,
+    mr2_rover_auto::MissionResult & failure,
     const std::shared_ptr<DetectionState> & det = nullptr,
     const std::shared_ptr<std::atomic<bool>> & search_radius_reached = nullptr,
     const geometry_msgs::msg::PoseStamped * search_center = nullptr,
@@ -356,29 +358,28 @@ private:
     NavToPose::Goal nav_goal;
     nav_goal.pose = pose_map;
 
-    auto gh_future = nav_client_->async_send_goal(nav_goal);
-    if (gh_future.wait_for(15s) != std::future_status::ready) {
-      RCLCPP_ERROR(get_logger(), "NavigateToPose goal handle timeout");
+    mr2_rover_auto::Nav2Goal<NavToPose> nav(nav_client_);
+    failure = nav.send(nav_goal);
+    if (failure != mr2_rover_auto::kResultSuccess) {
       return NavOutcome::ABORTED;
     }
 
-    auto nav_gh = gh_future.get();
-    if (!nav_gh) {
-      RCLCPP_ERROR(get_logger(), "NavigateToPose goal rejected");
-      return NavOutcome::ABORTED;
-    }
-
-    auto res_future = nav_client_->async_get_result(nav_gh);
     while (rclcpp::ok()) {
       if (goal_handle->is_canceling()) {
-        nav_client_->async_cancel_goal(nav_gh);
-        return NavOutcome::CANCELED;
+        if (nav.cancel_and_wait()) {
+          return NavOutcome::CANCELED;
+        }
+        failure = mr2_rover_auto::kResultNavCancelUnconfirmed;
+        return NavOutcome::ABORTED;
       }
 
       if (det) {
         geometry_msgs::msg::PoseStamped detected_pose;
         if (try_get_detection_map_pose(det, this->now(), detected_pose)) {
-          nav_client_->async_cancel_goal(nav_gh);
+          if (!nav.cancel_and_wait()) {
+            failure = mr2_rover_auto::kResultNavCancelUnconfirmed;
+            return NavOutcome::ABORTED;
+          }
           if (detected_pose_map) {
             *detected_pose_map = detected_pose;
           }
@@ -390,17 +391,17 @@ private:
         update_search_radius_reached(*search_center, search_radius_m, search_radius_reached);
       }
 
-      if (res_future.wait_for(50ms) == std::future_status::ready) {
-        const auto code = res_future.get().code;
-        if (code == rclcpp_action::ResultCode::SUCCEEDED) {
+      if (nav.ended(50ms)) {
+        if (nav.code() == rclcpp_action::ResultCode::SUCCEEDED) {
           return NavOutcome::SUCCEEDED;
         }
-        if (code == rclcpp_action::ResultCode::CANCELED) {
-          return NavOutcome::CANCELED;
-        }
+        failure = mr2_rover_auto::kResultNavAborted;
         return NavOutcome::ABORTED;
       }
-      rclcpp::sleep_for(50ms);
+      if (nav.lost()) {
+        failure = mr2_rover_auto::kResultNavLost;
+        return NavOutcome::ABORTED;
+      }
     }
     return NavOutcome::ABORTED;
   }
@@ -450,6 +451,15 @@ private:
     return NavOutcome::ABORTED;
   }
 
+  void fail(const std::shared_ptr<GoalHandleCV> & goal_handle, mr2_rover_auto::MissionResult reason)
+  {
+    RCLCPP_ERROR(get_logger(), "CoverVision failed: %s", mr2_rover_auto::mission_result_text(reason));
+    auto result = std::make_shared<CoverVision::Result>();
+    result->mission_result = reason;
+    result->waypoints_completed = 0;
+    goal_handle->abort(result);
+  }
+
   void execute(const std::shared_ptr<GoalHandleCV> goal_handle)
   {
     const auto goal = goal_handle->get_goal();
@@ -464,9 +474,7 @@ private:
     goal_handle->publish_feedback(std::make_shared<CoverVision::Feedback>(fb));
 
     if (!wait_for_action_servers()) {
-      result->mission_result = 0;
-      result->waypoints_completed = 0;
-      goal_handle->abort(result);
+      fail(goal_handle, mr2_rover_auto::kResultNavLost);
       return;
     }
 
@@ -564,8 +572,9 @@ private:
     geometry_msgs::msg::PoseStamped detected_pose_map;
 
     // 3) NavigateToPose to center (monitor detection once inside search radius).
+    auto failure = mr2_rover_auto::kResultFailed;
     const auto nav_center_outcome =
-      run_navigate_to_pose(goal_handle, center,
+      run_navigate_to_pose(goal_handle, center, failure,
                            detection_enabled ? det : nullptr,
                            detection_enabled ? search_radius_reached : nullptr,
                            detection_enabled ? &center : nullptr,
@@ -580,9 +589,7 @@ private:
         return;
       }
       if (nav_center_outcome != NavOutcome::SUCCEEDED) {
-        result->mission_result = 0;
-        result->waypoints_completed = 0;
-        goal_handle->abort(result);
+        fail(goal_handle, failure);
         return;
       }
 
@@ -607,31 +614,22 @@ private:
                            std::memory_order_relaxed);
         };
 
-      auto gh_future = nav_through_client_->async_send_goal(nav_through_goal, goal_options);
-      if (gh_future.wait_for(15s) != std::future_status::ready) {
-        RCLCPP_ERROR(get_logger(), "NavigateThroughPoses goal handle timeout");
-        result->mission_result = 0;
-        result->waypoints_completed = 0;
-        goal_handle->abort(result);
+      mr2_rover_auto::Nav2Goal<NavThroughPoses> coverage(nav_through_client_);
+      const auto sent = coverage.send(nav_through_goal, goal_options);
+      if (sent != mr2_rover_auto::kResultSuccess) {
+        fail(goal_handle, sent);
         return;
       }
 
-      auto ntp_gh = gh_future.get();
-      if (!ntp_gh) {
-        RCLCPP_ERROR(get_logger(), "NavigateThroughPoses goal rejected");
-        result->mission_result = 0;
-        result->waypoints_completed = 0;
-        goal_handle->abort(result);
-        return;
-      }
-
-      auto res_future = nav_through_client_->async_get_result(ntp_gh);
       while (rclcpp::ok()) {
         if (goal_handle->is_canceling()) {
-          nav_through_client_->async_cancel_goal(ntp_gh);
-          result->mission_result = 0;
-          result->waypoints_completed = 0;
-          goal_handle->canceled(result);
+          if (coverage.cancel_and_wait()) {
+            result->mission_result = 0;
+            result->waypoints_completed = 0;
+            goal_handle->canceled(result);
+          } else {
+            fail(goal_handle, mr2_rover_auto::kResultNavCancelUnconfirmed);
+          }
           return;
         }
 
@@ -653,42 +651,31 @@ private:
           update_search_radius_reached(center, search_radius_m, search_radius_reached);
         }
 
-        const auto now = this->now();
-        if (!detected) {
-          detected = try_get_detection_map_pose(det, now, detected_pose_map);
-          if (detected) {
-            RCLCPP_INFO(get_logger(), "CoverVision: object detected, canceling coverage NavigateThroughPoses");
-            nav_through_client_->async_cancel_goal(ntp_gh);
-          }
-        }
-
-        if (res_future.wait_for(50ms) == std::future_status::ready) {
-          const auto wr = res_future.get();
-          if (!detected) {
-            if (wr.code == rclcpp_action::ResultCode::SUCCEEDED) {
-              // Coverage completed without detection => SUCCESS per mission policy.
-              result->mission_result = 1;
-              result->waypoints_completed = static_cast<int32_t>(poses.size());
-              goal_handle->succeed(result);
-              return;
-            }
-            if (wr.code == rclcpp_action::ResultCode::CANCELED) {
-              result->mission_result = 0;
-              result->waypoints_completed = 0;
-              goal_handle->canceled(result);
-              return;
-            }
-            result->mission_result = 0;
-            result->waypoints_completed = 0;
-            goal_handle->abort(result);
+        if (try_get_detection_map_pose(det, this->now(), detected_pose_map)) {
+          RCLCPP_INFO(get_logger(), "CoverVision: object detected, canceling coverage NavigateThroughPoses");
+          if (!coverage.cancel_and_wait()) {
+            fail(goal_handle, mr2_rover_auto::kResultNavCancelUnconfirmed);
             return;
           }
-
-          // Detected object: the coverage goal is canceled; finish without a post-detection rotate.
+          detected = true;
           break;
         }
 
-        rclcpp::sleep_for(50ms);
+        if (coverage.ended(50ms)) {
+          if (coverage.code() != rclcpp_action::ResultCode::SUCCEEDED) {
+            fail(goal_handle, mr2_rover_auto::kResultNavAborted);
+            return;
+          }
+          // Coverage completed without detection => SUCCESS per mission policy.
+          result->mission_result = 1;
+          result->waypoints_completed = static_cast<int32_t>(poses.size());
+          goal_handle->succeed(result);
+          return;
+        }
+        if (coverage.lost()) {
+          fail(goal_handle, mr2_rover_auto::kResultNavLost);
+          return;
+        }
       }
 
       if (!detected) {

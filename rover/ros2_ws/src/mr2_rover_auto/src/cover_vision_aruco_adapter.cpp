@@ -47,6 +47,8 @@ public:
     min_publish_interval_sec_ = this->declare_parameter<double>("min_publish_interval_sec", 0.1);
     filter_window_ = static_cast<size_t>(this->declare_parameter<int>("filter_window", 5));
     max_jump_m_ = this->declare_parameter<double>("max_jump_m", 2.0);
+    detection_stale_sec_ = this->declare_parameter<double>("detection_stale_sec", 0.75);
+    filter_reset_sec_ = this->declare_parameter<double>("filter_reset_sec", 2.0);
     max_detection_distance_m_ = this->declare_parameter<double>("max_detection_distance_m", 0.0);
 
     force_enable_ = this->declare_parameter<bool>("force_enable", false);
@@ -258,8 +260,12 @@ private:
       return;
     }
 
+    // Keep the stamp of the camera image, so cover_vision can reject old detections.
+    // They must not reach the filter either: it would then drop real ones as jumps.
     const auto now = this->now();
-    pose_map.header.stamp = now;
+    if ((now - rclcpp::Time(pose_map.header.stamp)).seconds() > detection_stale_sec_) {
+      return;
+    }
     pose_map.header.frame_id = map_frame_;
     pose_map.pose.position.z = 0.0;
     pose_map.pose.orientation.w = 1.0;
@@ -275,6 +281,12 @@ private:
 
     if (filter_window_ == 0) {
       filter_window_ = 1;
+    }
+
+    // After a gap this may be another object, such as the next post: start the filter afresh.
+    if (last_pub_xy_.has_value() && (now - last_pub_time_).seconds() > filter_reset_sec_) {
+      recent_xy_.clear();
+      last_pub_xy_.reset();
     }
 
     recent_xy_.emplace_back(pose_map.pose.position.x, pose_map.pose.position.y);
@@ -345,6 +357,8 @@ private:
   double min_publish_interval_sec_{0.1};
   size_t filter_window_{5};
   double max_jump_m_{2.0};
+  double detection_stale_sec_{0.75};
+  double filter_reset_sec_{2.0};
   double max_detection_distance_m_{0.0};
 
   tf2_ros::Buffer tf_buffer_;

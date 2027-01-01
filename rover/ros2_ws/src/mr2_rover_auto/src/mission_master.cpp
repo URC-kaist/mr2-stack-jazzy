@@ -11,6 +11,8 @@
 #include <mr2_action_interface/msg/mission_control.hpp>
 #include <mr2_action_interface/msg/mission_status.hpp>
 
+#include "mr2_rover_auto/nav2_goal.hpp"
+
 #include <cstdint>
 #include <chrono>
 #include <cmath>
@@ -242,11 +244,19 @@ private:
     goal.target_latitude = spec.target_latitude;
     goal.target_longitude = spec.target_longitude;
 
+    // Callbacks of an earlier attempt must not touch the state of this one.
+    const auto attempt = ++attempt_;
     auto opts = rclcpp_action::Client<GnssOnly>::SendGoalOptions();
     opts.goal_response_callback =
-      [this](rclcpp_action::ClientGoalHandle<GnssOnly>::SharedPtr gh)
+      [this, attempt](rclcpp_action::ClientGoalHandle<GnssOnly>::SharedPtr gh)
       {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (attempt != attempt_) {
+          if (gh) {
+            gnss_client_->async_cancel_goal(gh);
+          }
+          return;
+        }
         if (!gh) {
           state_ = STATE_FAILED;
           last_detail_ = "GnssOnly goal rejected";
@@ -265,13 +275,16 @@ private:
       };
 
     opts.result_callback =
-      [this](const rclcpp_action::ClientGoalHandle<GnssOnly>::WrappedResult & result)
+      [this, attempt](const rclcpp_action::ClientGoalHandle<GnssOnly>::WrappedResult & result)
       {
         bool restart_now = false;
         bool success = false;
         bool skip_arrival = false;
         {
           std::lock_guard<std::mutex> lock(mutex_);
+          if (attempt != attempt_) {
+            return;
+          }
           active_action_ = ActiveAction::NONE;
           if (pending_restart_ && !pause_requested_) {
             pending_restart_ = false;
@@ -294,7 +307,8 @@ private:
             } else {
               cancel_arrival_delay_locked();
               state_ = STATE_FAILED;
-              last_detail_ = "GnssOnly mission failed";
+              last_detail_ = std::string("GnssOnly mission failed: ") +
+                mr2_rover_auto::mission_result_text(result.result ? result.result->navigation_result : 0);
             }
           }
         }
@@ -341,11 +355,19 @@ private:
       static_cast<unsigned>(spec.detection_method),
       spec.object_type);
 
+    // Callbacks of an earlier attempt must not touch the state of this one.
+    const auto attempt = ++attempt_;
     auto opts = rclcpp_action::Client<CoverVision>::SendGoalOptions();
     opts.goal_response_callback =
-      [this](rclcpp_action::ClientGoalHandle<CoverVision>::SharedPtr gh)
+      [this, attempt](rclcpp_action::ClientGoalHandle<CoverVision>::SharedPtr gh)
       {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (attempt != attempt_) {
+          if (gh) {
+            cover_client_->async_cancel_goal(gh);
+          }
+          return;
+        }
         if (!gh) {
           state_ = STATE_FAILED;
           last_detail_ = "CoverVision goal rejected";
@@ -365,13 +387,16 @@ private:
       };
 
     opts.result_callback =
-      [this](const rclcpp_action::ClientGoalHandle<CoverVision>::WrappedResult & result)
+      [this, attempt](const rclcpp_action::ClientGoalHandle<CoverVision>::WrappedResult & result)
       {
         bool restart_now = false;
         bool success = false;
         bool skip_arrival = false;
         {
           std::lock_guard<std::mutex> lock(mutex_);
+          if (attempt != attempt_) {
+            return;
+          }
           active_action_ = ActiveAction::NONE;
           if (pending_restart_ && !pause_requested_) {
             pending_restart_ = false;
@@ -394,7 +419,8 @@ private:
             } else {
               cancel_arrival_delay_locked();
               state_ = STATE_FAILED;
-              last_detail_ = "CoverVision mission failed";
+              last_detail_ = std::string("CoverVision mission failed: ") +
+                mr2_rover_auto::mission_result_text(result.result ? result.result->mission_result : 0);
             }
           }
         }
@@ -515,6 +541,7 @@ private:
   double arrival_delay_sec_{10.0};
 
   ActiveAction active_action_{ActiveAction::NONE};
+  uint64_t attempt_{0};
   rclcpp_action::ClientGoalHandle<GnssOnly>::SharedPtr gnss_goal_handle_;
   rclcpp_action::ClientGoalHandle<CoverVision>::SharedPtr cover_goal_handle_;
 
